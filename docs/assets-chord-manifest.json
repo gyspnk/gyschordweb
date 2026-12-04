@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "77973e863cd6833796c7b628e6be6ccd0caa3204",
+  "sourceCommit": "3984e7d032bfe386bd5c2b7b8c0dca438f789d40",
   "files": [
     {
       "id": "KR:001",
@@ -1521,6 +1521,16 @@
       "formatVersion": 2,
       "size": 1768,
       "sha256": "94c746042874a3c24285e49b15a725ebd34596814fa7a42e010db616d848d72b"
+    },
+    {
+      "id": "KR:367",
+      "bookCode": "KR",
+      "songNumber": "367",
+      "title": "Burung Pipit Dia Jaga",
+      "path": "docs/assets/chord/367_Burung Pipit Dia Jaga.chord.json",
+      "formatVersion": 2,
+      "size": 2142,
+      "sha256": "9abb35ab32d1b004588d449c60190c18225eeb0ee6d10f70617c41731c16093c"
     },
     {
       "id": "KR:368",
