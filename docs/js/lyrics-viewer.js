@@ -147,6 +147,10 @@
 		var ownDoc = false;
 
 		if (!doc) {
+			if (typeof gysLoadPdfjs === "function") {
+				try { await gysLoadPdfjs(); }
+				catch (error) { return { pages: {}, __error: true }; }
+			}
 			if (typeof pdfjsLib === "undefined" || !pdfjsLib.getDocument)
 				return { pages: {} };
 			// Load PDF sendiri dengan retry (kompetisi resource saat
@@ -156,8 +160,7 @@
 				attempts++;
 				var task = pdfjsLib.getDocument({
 					url: song.fileHref,
-					standardFontDataUrl:
-						"https://mozilla.github.io/pdf.js/standard_fonts/",
+					standardFontDataUrl: globalThis.PDFJS_STANDARD_FONTS_URL,
 				});
 				try {
 					doc = await task.promise;
@@ -1662,12 +1665,6 @@
 		lTune.id = "lyrics-tune-line";
 		lTune.className = "lh-line lh-tune";
 
-		/* Judul mobile: tampil di sini saat main-line menyembunyikannya */
-		var siM = document.createElement("div");
-		siM.className = "lh-title lh-title-mobile";
-		siM.append(sn.cloneNode(true), st.cloneNode(true));
-		lTune.append(siM);
-
 		var iw = document.createElement("div");
 		iw.className = "lyrics-midi-group lyrics-midi-instrument-wrap";
 		var isel = document.createElement("select");
@@ -1754,13 +1751,13 @@
 
 		var trg = document.createElement("div");
 		trg.className = "lyrics-midi-group lyrics-transpose-inline";
-		var trd = mkHdrBtn("lyrics-transpose-down", "Turunkan nada", "south");
+		var trd = mkHdrBtn("lyrics-transpose-down", "Turunkan nada", "keyboard_arrow_down");
 		addHoldRepeat(trd, () => onLyricsTranspose(-1), { delay: 300, interval: 90 });
 		var trl = document.createElement("span");
 		trl.id = "lyrics-transpose-label";
 		trl.className = "lyrics-midi-label lyrics-transpose-label";
 		trl.textContent = "0";
-		var tru = mkHdrBtn("lyrics-transpose-up", "Naikkan nada", "north");
+		var tru = mkHdrBtn("lyrics-transpose-up", "Naikkan nada", "keyboard_arrow_up");
 		addHoldRepeat(tru, () => onLyricsTranspose(1), { delay: 300, interval: 90 });
 		trg.append(trd, trl, tru);
 		lTune.append(trg);

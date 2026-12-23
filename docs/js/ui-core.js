@@ -114,7 +114,7 @@ var _gysHadServiceWorkerController =
 	!!navigator.serviceWorker.controller;
 // Versi build yang tertanam di bundle ini. Kini HANYA untuk telemetri —
 // BUKAN pemicu reload (lihat catatan di checkForAppUpdate).
-const GYS_CLIENT_BUILD = "3.8.46";
+const GYS_CLIENT_BUILD = "3.8.47";
 
 // Bangun fingerprint shell dari sebuah Document. HANYA memakai elemen yang
 // berasal dari index.html (bukan nilai hardcoded di bundle React), sehingga
@@ -425,19 +425,24 @@ let _layoutCollisionBusy = false;
 let _layoutCollisionPending = false;
 let _layoutCollisionRaf = 0;
 let _viewportMetricRaf = 0;
+let _lastViewportWidth = 0, _lastViewportHeight = 0;
 
 function updateResponsiveViewportMetrics() {
 	_viewportMetricRaf = 0;
-	const viewport = window.visualViewport;
-	const height =
-		viewport && viewport.height ? viewport.height : window.innerHeight;
+	// Scrolling or opening a soft keyboard must not undo an editor zoom.
+	if (document.querySelector("#chord-input-dialog[open]")) return;
+	const width = window.innerWidth;
+	const height = window.innerHeight;
+	if (width === _lastViewportWidth && height === _lastViewportHeight) return;
+	_lastViewportWidth = width;
+	_lastViewportHeight = height;
 	if (Number.isFinite(height) && height > 0) {
 		document.documentElement.style.setProperty(
 			"--app-viewport-height",
 			`${height}px`,
 		);
 	}
-	if (document.body.classList.contains("viewer-active") && pdfDoc) {
+	if (document.body.classList.contains("viewer-active") && pdfDoc && !chordEditorEnabled) {
 		currentScale = "page-fit";
 		renderPage(currentPageNum);
 	}
@@ -1105,7 +1110,7 @@ async function closePdfViewer() {
 	lastViewerTapPoint = null;
 	lastIndicatorTapAt = 0;
 	lastIndicatorTapEl = null;
-	chordsHidden = false;
+	if (chordsHidden) onToggleChordsHidden();
 	closeTransposeCollapse();
 	if (typeof _chordBtnFadeTimer !== "undefined" && _chordBtnFadeTimer) {
 		clearTimeout(_chordBtnFadeTimer);

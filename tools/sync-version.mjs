@@ -36,6 +36,7 @@ function readVersions() {
     appVersion: pick(/APP_VERSION = "([^"]+)"/, sw),
     cacheNum: Number(pick(/CACHE_NAME = "gys-cache-v(\d+)"/, sw)),
     clientBuild: pick(/GYS_CLIENT_BUILD = "([^"]+)"/, read(UI)),
+    shell: Number(pick(/web\/index-[\w-]+\.js\?v=(\d+)/, read(IDX))),
     idxBundle: Number(pick(/app\.bundle\.min\.js\?v=(\d+)/, read(IDX))),
     reactBundle: Number(pick(/app\.bundle\.min\.js\?v=(\d+)/, react)),
     reactSw: Number(pick(/sw\.min\.js\?v=(\d+)/, react)),
@@ -58,6 +59,9 @@ function check() {
     problems.push(
       `APP_VERSION (${v.appVersion}) != GYS_CLIENT_BUILD (${v.clientBuild})`,
     );
+  }
+  if (!v.shell || v.shell !== v.idxBundle) {
+    problems.push(`index.html shell ?v=${v.shell} != app.bundle ?v=${v.idxBundle}`);
   }
   if (v.idxBundle !== v.reactBundle) {
     problems.push(
@@ -107,6 +111,9 @@ function bump() {
     /app\.bundle\.min\.js\?v=\d+/,
     `app.bundle.min.js?v=${nextBundle}`,
   );
+  // The shell contains the bundle URL and SW registration. A stale shell
+  // reopens the old viewer even if index.html preloads the new bundle.
+  idx = idx.replace(/(web\/index-[\w-]+\.js\?v=)\d+/, (_, prefix) => prefix + nextBundle);
   write(IDX, idx);
 
   let react = read(REACT);

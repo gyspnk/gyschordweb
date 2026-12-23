@@ -12599,9 +12599,8 @@ const e0 = `\uFEFF<header class="app-header">\r
       Gunakan Tombol untuk Zoom\r
     </div>\r
 `,
-	Us = "https://mozilla.github.io/pdf.js/build/pdf.mjs",
-	_s = "./js/app.bundle.min.js?v=52",
-	i0 = "./sw.min.js?v=34";
+	_s = "./js/app.bundle.min.js?v=53",
+	i0 = "./sw.min.js?v=35";
 let cn = null;
 const hu = new Map();
 function Hs({ id: l, src: a, type: t = "text/javascript" }) {

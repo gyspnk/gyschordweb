@@ -8,7 +8,7 @@ import vm from "node:vm";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const swCode = readFileSync(join(root, "docs/sw.js"), "utf8");
 
-const PDF = "https://mozilla.github.io/pdf.js/build/pdf.mjs";
+const PDF = "https://site.example/gyschordweb/vendor/pdfjs-6.5.438/pdf.mjs";
 
 function makeEnv({ cacheHit = false, networkOk = true } = {}) {
   const listeners = {};
@@ -91,7 +91,7 @@ test("pdf.js: fallback ke cache saat offline", async () => {
 
 test("pdf.worker.mjs juga network-first", async () => {
   const res = await makeEnv({ cacheHit: true, networkOk: true })(
-    "https://mozilla.github.io/pdf.js/build/pdf.worker.mjs",
+    PDF.replace("pdf.mjs", "pdf.worker.mjs"),
   );
   assert.equal(res && res.marker, "NETWORK");
 });

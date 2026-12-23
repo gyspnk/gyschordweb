@@ -91,7 +91,7 @@ function _pdfLibIsBroken() {
     // Setiap kali dipanggil, pastikan workerSrc benar. Ini menutup celah race
     // (pdf.mjs selesai dimuat setelah bundle) yang dulu membuat PDF gagal muat.
     if (typeof gysEnsurePdfjsWorkerSrc === "function") {
-      gysEnsurePdfjsWorkerSrc(lib);
+      return !gysEnsurePdfjsWorkerSrc(lib);
     }
     return false;
   } catch (_e) {
@@ -144,15 +144,6 @@ async function openPdfViewer(songId, backgroundLoad = false) {
   // Lebar kotak judul ditahan di ukuran lama selama layar blank, lalu dianimasikan
   // ke ukuran judul baru pada langkah fade-in (lihat komentar di sana).
   _pendingTitleMorph = null;
-
-  // Library PDF.js tidak terpasang (modul CDN gagal/rusak) → pulihkan.
-  if (!backgroundLoad && _pdfLibIsBroken()) {
-    const recovered = await _recoverPdfStack();
-    if (recovered) {
-      window.location.reload();
-      return;
-    }
-  }
 
   currentSongIndex = parseInt(songId, 10);
   localStorage.setItem("GysLastPlayedSongIndex", currentSongIndex);
@@ -224,21 +215,27 @@ async function openPdfViewer(songId, backgroundLoad = false) {
   // Cache decoded doc: bila PDF ini pernah dibuka & masih di cache LRU,
   // pakai dokumen yang sudah di-decode (hemat proses berat PDF.js).
   const _cachedDoc = _canReuseDoc ? null : _takeCachedDecodedPdf(song.fileHref);
-  // Muat pustaka PDF.js secara lazy bila belum ada, lalu pastikan workerSrc
-  // ter-set TEPAT sebelum dipakai (anti-race + hemat beban load awal).
+  // A first tap can race the mini player's lazy import. Only recover after
+  // the import settles, never while a healthy module is still downloading.
   if (typeof gysLoadPdfjs === "function") {
     try {
       await gysLoadPdfjs();
-    } catch (_e) {}
+    } catch (error) {
+      console.error("PDF.js gagal dimuat", error);
+    }
   }
   if (_openPdfViewerGeneration !== thisOpenGeneration) return;
-  if (typeof gysEnsurePdfjsWorkerSrc === "function") gysEnsurePdfjsWorkerSrc();
+  if (_pdfLibIsBroken()) {
+    if (!backgroundLoad && await _recoverPdfStack() && _openPdfViewerGeneration === thisOpenGeneration) {
+      window.location.reload();
+    } else if (!backgroundLoad && _openPdfViewerGeneration === thisOpenGeneration) {
+      showToast("PDF gagal dimuat. Coba buka kembali lagu.", "error");
+    }
+    return;
+  }
   const pdfOptions = {
     url: song.fileHref,
-    standardFontDataUrl:
-      typeof PDFJS_STANDARD_FONTS_URL === "string"
-        ? PDFJS_STANDARD_FONTS_URL
-        : "https://mozilla.github.io/pdf.js/standard_fonts/",
+    standardFontDataUrl: globalThis.PDFJS_STANDARD_FONTS_URL,
   };
   const loadingTask =
     _canReuseDoc || _cachedDoc ? null : pdfjsLib.getDocument(pdfOptions);
@@ -1851,7 +1848,7 @@ async function _inferSongDefaultPreloadTranspose(song) {
 
     const loadingTask = _lib.getDocument({
       url: pdfHref,
-      standardFontDataUrl: "https://mozilla.github.io/pdf.js/standard_fonts/",
+      standardFontDataUrl: globalThis.PDFJS_STANDARD_FONTS_URL,
     });
     const doc = await loadingTask.promise;
     const page1 = await doc.getPage(1);
@@ -2139,10 +2136,7 @@ function _prefetchDecodedPdf(url) {
   try {
     prom = pdfjsLib.getDocument({
       url: url,
-      standardFontDataUrl:
-        typeof PDFJS_STANDARD_FONTS_URL === "string"
-          ? PDFJS_STANDARD_FONTS_URL
-          : "https://mozilla.github.io/pdf.js/standard_fonts/",
+      standardFontDataUrl: globalThis.PDFJS_STANDARD_FONTS_URL,
     }).promise;
   } catch (_e) {
     return;
@@ -2933,6 +2927,7 @@ function handleTitleActivatorTap() {
 
   titleTapCount = 0;
   chordEditorEnabled = !chordEditorEnabled;
+  if (chordEditorEnabled && chordsHidden) onToggleChordsHidden();
   localStorage.setItem(EDITOR_STORAGE_KEY, chordEditorEnabled ? "1" : "0");
   updateChordEditorUI();
   renderPage(currentPageNum);
@@ -3407,6 +3402,13 @@ function createNoteAlignedChordLayer(pageNum, notes) {
     notes.forEach(note => {
       const label = note.isNote ? note.str : (note.isDot ? "·" : note.str);
       const target = createNoteTarget(note.idx, note.xPct, note.targetYPct ?? note.yPct, label);
+      // A fixed 16px circle covers the next digit at phone page-fit zoom.
+      const prev = notes[note.idx - 1], next = notes[note.idx + 1];
+      const gap = Math.min(
+        prev?.rowIndex === note.rowIndex ? note.xPct - prev.xPct : Infinity,
+        next?.rowIndex === note.rowIndex ? next.xPct - note.xPct : Infinity
+      );
+      if (gap > 0 && Number.isFinite(gap)) target.style.maxWidth = (gap * 0.95) + "%";
       layer.appendChild(target);
     });
 
@@ -3683,8 +3685,10 @@ function saveNoteChordConfigurationFile() {
  * Load a chord file from user's file system into the editor.
  */
 function loadNoteChordFromFile() {
+  const generation = _openPdfViewerGeneration;
   const input = document.createElement("input");
   input.type = "file";
+  input.addEventListener("cancel", () => input.remove(), { once: true });
   input.accept = ".json,.chord.json";
   input.style.display = "none";
 
@@ -3694,10 +3698,12 @@ function loadNoteChordFromFile() {
 
     const reader = new FileReader();
     reader.onload = () => {
+      if (generation !== _openPdfViewerGeneration || !chordEditorEnabled) return;
       try {
         const parsed = JSON.parse(reader.result);
         if (parsed.version === 2 && parsed.type === "note-aligned") {
           noteChordConfig = sanitizeNoteChordConfig(parsed);
+          if (chordsHidden) onToggleChordsHidden();
           detectNoteAlignedFamilyChord();
           renderPage(currentPageNum);
           showToast(`Chord dimuat: ${file.name}`, "upload_file");

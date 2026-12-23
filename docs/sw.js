@@ -1,5 +1,5 @@
-﻿const CACHE_NAME = "gys-cache-v100";
-const APP_VERSION = "3.8.46";
+﻿const CACHE_NAME = "gys-cache-v101";
+const APP_VERSION = "3.8.47";
 
 self.addEventListener("install", (_event) => {
 	self.skipWaiting();
@@ -207,13 +207,9 @@ self.addEventListener("fetch", (event) => {
 	}
 
 	// Modul PDF.js (pdf.mjs / pdf.worker.mjs): NETWORK-FIRST.
-	// pdf.js mensyaratkan versi API dan Worker SAMA. Stale-while-revalidate
-	// bisa menyajikan pdf.mjs lama + pdf.worker.mjs baru (atau sebaliknya) →
-	// "PDF gagal muat" acak. Network-first memastikan keduanya selalu dari
-	// deploy CDN yang sama saat online; cache tetap jadi fallback offline.
-	var isPdfjsModule =
-		url.origin !== self.location.origin &&
-		/(^|\/)pdf(\.worker)?\.mjs$/.test(url.pathname);
+	// Both modules live in the same versioned directory. Keep the offline
+	// fallback and support older tabs still using remote PDF.js.
+	var isPdfjsModule = /(^|\/)pdf(\.worker)?\.mjs$/.test(url.pathname);
 	if (isPdfjsModule) {
 		event.respondWith(
 			caches.open(CACHE_NAME).then((cache) =>
