@@ -999,6 +999,7 @@ async function renderPage(num) {
     } else {
       oldWrapper.replaceWith(nextWrapper);
       canvasWrapper = nextWrapper;
+      fitNoteChordLabels(nextWrapper);
     }
 
     nextWrapper.addEventListener("click", onChordLayerClick);
@@ -1188,6 +1189,7 @@ async function applyScaleAndRerender({
   // Swap: remove old, insert new.
   activeWrapper.replaceWith(newWrapper);
   canvasWrapper = newWrapper; // Update global reference
+  fitNoteChordLabels(newWrapper);
 
   // Update centering/overflow classes BEFORE measuring (affects layout).
   updateCenteringAndOverflow();
@@ -2608,22 +2610,65 @@ function onChordLayerClick(event) {
 }
 
 function promptAndSetChord(pageNum, row, col, existingText = "") {
-  const promptDefault = existingText ? formatChordForDisplay(existingText) : "";
-  const userInput = window.prompt(
-    "Masukkan chord (contoh: C, C♯, B♭, Fdim, Aadd9).\nKosongkan untuk hapus chord di sel ini.",
-    promptDefault
-  );
+  openChordInput(existingText, value => setChordAt(pageNum, row, col, value));
+}
 
-  if (userInput === null) return;
-
-  const encoded = encodeChordToken(userInput);
-  if (encoded === null) {
-    alert("Format chord tidak valid. Gunakan root A-G lalu optional #/b dan tag (dim, add9, dst).");
-    return;
+// Native prompts can be hidden or suppressed in a standalone browser/WebView.
+function openChordInput(existingText, save) {
+  if (document.getElementById("chord-input-dialog")) return;
+  const generation = _openPdfViewerGeneration;
+  const doc = pdfDoc;
+  const dialog = document.createElement("dialog");
+  dialog.id = "chord-input-dialog";
+  dialog.setAttribute("aria-labelledby", "chord-input-label");
+  dialog.innerHTML = `
+    <form>
+      <label id="chord-input-label" for="chord-input">Edit chord</label>
+      <input id="chord-input" type="text" autocomplete="off" spellcheck="false"
+        placeholder="C, F♯m, B♭, A/C♯" aria-describedby="chord-input-help" autofocus>
+      <small id="chord-input-help" aria-live="polite">Kosongkan untuk menghapus chord.</small>
+      <div><button type="button">Cancel</button><button type="submit">OK</button></div>
+    </form>`;
+  const input = dialog.querySelector("input");
+  const help = dialog.querySelector("small");
+  input.value = existingText ? formatChordForDisplay(existingText) : "";
+  const viewport = window.visualViewport;
+  function fitKeyboard() {
+    const height = viewport?.height || window.innerHeight;
+    dialog.style.maxHeight = Math.max(1, height - 12) + "px";
+    dialog.style.top = ((viewport?.offsetTop || 0) + height / 2) + "px";
   }
-
-  setChordAt(pageNum, row, col, encoded);
-  renderPage(currentPageNum);
+  dialog.addEventListener("close", () => {
+    viewport?.removeEventListener("resize", fitKeyboard);
+    viewport?.removeEventListener("scroll", fitKeyboard);
+    dialog.remove();
+  }, { once: true });
+  dialog.addEventListener("keydown", e => e.stopPropagation());
+  dialog.querySelector("button").onclick = () => dialog.close();
+  dialog.querySelector("form").onsubmit = event => {
+    event.preventDefault();
+    if (!dialog.open) return;
+    if (generation !== _openPdfViewerGeneration || pdfDoc !== doc || !chordEditorEnabled) {
+      dialog.close();
+      return;
+    }
+    const value = encodeChordToken(input.value);
+    if (value === null) {
+      help.textContent = "Awali dengan A–G atau angka 1–7.";
+      input.setAttribute("aria-invalid", "true");
+      input.focus();
+      return;
+    }
+    dialog.close();
+    save(value);
+    renderPage(currentPageNum);
+  };
+  document.body.appendChild(dialog);
+  viewport?.addEventListener("resize", fitKeyboard);
+  viewport?.addEventListener("scroll", fitKeyboard);
+  fitKeyboard();
+  dialog.showModal();
+  input.select();
 }
 
 function encodeChordToken(input) {
@@ -2808,7 +2853,7 @@ function onToggleAccidentalMode() {
 }
 
 function refreshVisibleChordMarkers() {
-  document.querySelectorAll(".chord-marker").forEach((marker) => {
+  document.querySelectorAll(".chord-marker:not(.note-chord-marker)").forEach((marker) => {
     const existingTimer = chordDissolveTimers.get(marker);
     if (existingTimer) {
       clearTimeout(existingTimer);
@@ -2977,6 +3022,52 @@ async function extractPageNotes(page, pageNum, url) {
   return result;
 }
 
+// The hymn PDFs print an entire voice in one Tj operation. PDF.js may
+// collapse its spaces in getTextContent(). Recover actual glyph advances
+// only for plain horizontal runs matching a complete detected row.
+async function alignPrintedNoteRows(page, rows) {
+  const ops = typeof pdfjsLib !== "undefined" && pdfjsLib.OPS;
+  if (!ops || !page.getOperatorList || !rows.length) return;
+  const { fnArray, argsArray } = await page.getOperatorList();
+  let size = 0, origin = null, fresh = false;
+  for (let i = 0; i < fnArray.length; i++) {
+    const op = fnArray[i], args = argsArray[i];
+    if (op === ops.setFont) { size = args[1]; continue; }
+    if (op === ops.beginText) { fresh = true; origin = null; continue; }
+    if (op === ops.endText) { fresh = false; origin = null; continue; }
+    if (fresh && (op === ops.setLeadingMoveText || op === ops.moveText)) {
+      origin = args;
+      fresh = false;
+      continue;
+    }
+    // Skip adjusted spacing, transforms, extra moves and split text runs.
+    if (op !== ops.showText || !origin || !(size > 0)) {
+      fresh = false;
+      origin = null;
+      continue;
+    }
+    const [x, y] = origin;
+    origin = null;
+    const row = rows.find(r => Math.abs(r.y - y) < 0.1);
+    if (!row || Math.abs(row.items[0].fontSize - size) > 0.1) continue;
+    let cursor = x;
+    const glyphs = [];
+    for (const glyph of args[0]) {
+      if (!Number.isFinite(glyph?.width) || !/^[0-7. ]$/.test(glyph.unicode)) {
+        glyphs.length = 0;
+        break;
+      }
+      const w = glyph.width * size / 1000;
+      if (glyph.unicode !== " ") glyphs.push({ str: glyph.unicode, x: cursor, w });
+      cursor += w;
+    }
+    if (glyphs.length !== row.items.length) continue;
+    const items = [...row.items].sort((a, b) => a.x - b.x);
+    if (glyphs.some((g, j) => items[j].str !== g.str)) continue;
+    glyphs.forEach((g, j) => { items[j].x = g.x; items[j].w = g.w; });
+  }
+}
+
 async function _computePageNotes(page) {
   const textContent = await page.getTextContent();
   const viewport = page.getViewport({ scale: 1 });
@@ -3071,6 +3162,14 @@ async function _computePageNotes(page) {
     return digits.length >= 2;
   });
 
+  if (rawNoteItems.some(item => item.str.length > 1)) {
+    try {
+      await alignPrintedNoteRows(page, musicRows);
+    } catch (error) {
+      console.warn("Using PDF text positions for notes", error);
+    }
+  }
+
   // Create flat array of notes with sequential indices, preserving row grouping
   const notes = [];
   const noteRows = []; // Exposed for per-row sentinel creation
@@ -3089,6 +3188,8 @@ async function _computePageNotes(page) {
         w: item.w,
         xPct: ((item.x + item.w / 2) / pageWidth) * 100,
         yPct: ((1 - item.y / pageHeight) * 100),
+        // Text coordinates are baselines. Center editor hit areas on the ink.
+        targetYPct: (1 - (item.y + item.fontSize * (item.str === "." ? 0.06 : 0.33)) / pageHeight) * 100,
         rowY: row.y,
         rowIndex: ri,
         isNote: /^[1-7]$/.test(item.str),
@@ -3137,7 +3238,8 @@ function sanitizeNoteChordConfig(rawConfig) {
         .filter(entry => entry.noteIdx !== null && entry.chord.length > 0);
 
       if (validEntries.length > 0) {
-        safe.pages[pageKey] = validEntries;
+        // A repeated edit replaces the old value at the same note.
+        safe.pages[pageKey] = [...new Map(validEntries.map(e => [e.noteIdx, e])).values()];
       }
     });
   }
@@ -3285,7 +3387,7 @@ function createNoteAlignedChordLayer(pageNum, notes) {
     // First: "before first note" sentinel (intro)
     if (notes.length > 0) {
       const first = notes[0];
-      const introX = Math.max(1, first.xPct - 2.5);
+      const introX = Math.max(0.5, first.xPct - 5);
       const introTarget = createNoteTarget(NOTE_IDX_BEFORE, introX, first.yPct, "▸", "Intro / sebelum lagu");
       layer.appendChild(introTarget);
     }
@@ -3304,7 +3406,7 @@ function createNoteAlignedChordLayer(pageNum, notes) {
     // Note targets
     notes.forEach(note => {
       const label = note.isNote ? note.str : (note.isDot ? "·" : note.str);
-      const target = createNoteTarget(note.idx, note.xPct, note.yPct, label);
+      const target = createNoteTarget(note.idx, note.xPct, note.targetYPct ?? note.yPct, label);
       layer.appendChild(target);
     });
 
@@ -3322,7 +3424,7 @@ function createNoteAlignedChordLayer(pageNum, notes) {
     // Last: "after last note" sentinel (outro)
     if (notes.length > 0) {
       const last = notes[notes.length - 1];
-      const outroX = Math.min(99, last.xPct + 2.5);
+      const outroX = Math.min(99.5, last.xPct + 5);
       const outroTarget = createNoteTarget(NOTE_IDX_AFTER, outroX, last.yPct, "◂", "Outro / setelah lagu");
       layer.appendChild(outroTarget);
     }
@@ -3339,7 +3441,7 @@ function createNoteAlignedChordLayer(pageNum, notes) {
   // Intro sentinel
   if (notes.length > 0) {
     effectivePositions[NOTE_IDX_BEFORE] = {
-      xPct: Math.max(1, notes[0].xPct - 2.5),
+      xPct: Math.max(0.5, notes[0].xPct - 5),
       yPct: notes[0].yPct
     };
   }
@@ -3361,19 +3463,15 @@ function createNoteAlignedChordLayer(pageNum, notes) {
   // Outro sentinel
   if (notes.length > 0) {
     effectivePositions[NOTE_IDX_AFTER] = {
-      xPct: Math.min(99, notes[notes.length - 1].xPct + 2.5),
+      xPct: Math.min(99.5, notes[notes.length - 1].xPct + 5),
       yPct: notes[notes.length - 1].yPct
     };
   }
 
   // Place chord markers above notes
   chordEntries.forEach(entry => {
-    let pos = effectivePositions[entry.noteIdx];
-    if (!pos && entry.noteIdx > NOTE_IDX_AFTER && notes.length > 0) {
-      // Fallback: any noteIdx beyond all notes gets outro placement
-      const last = notes[notes.length - 1];
-      pos = { xPct: Math.min(99, last.xPct + 2.5), yPct: last.yPct };
-    }
+    // Only the explicit outro sentinel belongs at the end of the song.
+    const pos = effectivePositions[entry.noteIdx];
     if (pos) {
       const marker = createNoteChordMarker(entry, pos, chordYOffset);
       layer.appendChild(marker);
@@ -3381,6 +3479,44 @@ function createNoteAlignedChordLayer(pageNum, notes) {
   });
 
   return layer;
+}
+
+// Keep labels centered over the selected glyph, even for adjacent notes.
+// Use untransformed CSS widths so a pinch preview cannot change the fit.
+function fitNoteChordLabels(wrapper) {
+  if (!wrapper?.querySelectorAll) return;
+  for (const layer of wrapper.querySelectorAll(".note-aligned-layer")) {
+    const width = layer.clientWidth;
+    if (!width) continue;
+    const rows = new Map();
+    for (const el of layer.querySelectorAll(".note-chord-marker")) {
+      const key = el.style.top;
+      if (!rows.has(key)) rows.set(key, []);
+      rows.get(key).push({
+        el, x: parseFloat(el.style.left) * width / 100, w: el.offsetWidth, scale: 1
+      });
+    }
+    for (const row of rows.values()) {
+      row.sort((a, b) => a.x - b.x);
+      for (let i = 1; i < row.length; i++) {
+        const a = row[i - 1], b = row[i];
+        const space = Math.max(1, b.x - a.x - 2);
+        const ratio = 2 * space / (a.w + b.w);
+        a.scale = Math.min(a.scale, ratio);
+        b.scale = Math.min(b.scale, ratio);
+      }
+      for (const { el, scale } of row) el.style.setProperty("--note-fit", String(scale));
+    }
+  }
+}
+
+let chordFitFrame = null;
+function queueChordFit() {
+  if (chordFitFrame !== null) return;
+  chordFitFrame = requestAnimationFrame(() => {
+    chordFitFrame = null;
+    fitNoteChordLabels(canvasWrapper);
+  });
 }
 
 /**
@@ -3474,22 +3610,7 @@ function onNoteAlignedChordClick(event) {
  * Prompt user for chord input and set it.
  */
 function promptAndSetNoteChord(pageNum, noteIdx, existingText) {
-  const promptDefault = existingText ? formatChordForDisplay(existingText) : "";
-  const userInput = window.prompt(
-    "Masukkan chord (contoh: C, C♯, B♭, Fdim, Aadd9).\nKosongkan untuk hapus chord.",
-    promptDefault
-  );
-
-  if (userInput === null) return;
-
-  const encoded = encodeChordToken(userInput);
-  if (encoded === null) {
-    alert("Format chord tidak valid. Gunakan root A-G lalu optional #/b dan tag (dim, add9, dst).");
-    return;
-  }
-
-  setNoteChordAt(pageNum, noteIdx, encoded);
-  renderPage(currentPageNum);
+  openChordInput(existingText, value => setNoteChordAt(pageNum, noteIdx, value));
 }
 
 /**
@@ -3613,6 +3734,7 @@ function refreshNoteChordMarkers() {
 
     const timeoutId = setTimeout(() => {
       marker.textContent = formatChordForDisplay(marker.dataset.raw || "");
+      queueChordFit();
       marker.classList.remove("is-dissolving-out");
       marker.classList.add("is-dissolving-in");
 

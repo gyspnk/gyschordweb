@@ -276,3 +276,38 @@ test('chord marker coordinates stay correct over A-B-A-B navigation without refr
     assert.ok(Math.abs(parseFloat(marker.style.top) - 27.5) < 0.000001);
   }
 });
+
+test('437: a collapsed text run keeps A over the first 7 and D over the first 5', async () => {
+  const c = runtime();
+  const OPS = { beginText: 1, setLeadingMoveText: 2, setFont: 3, showText: 4, endText: 5 };
+  c.pdfjsLib = { OPS };
+  // First melody line from the original 437 PDF, including its leading spaces.
+  const text = '      1  .  1   2   3   3   4   3   3   2   2   3   2  .  .  .   7  .  7   1   2   2   3   2   5  .  .  .   5  .  .  .';
+  const glyphs = Array.from(text, unicode => ({ unicode, width: /[0-7]/.test(unicode) ? 495 : 248 }));
+  const page = {
+    getViewport: () => ({ width: 425.197, height: 651.96 }),
+    getTextContent: async () => ({ items: [{
+      str: text.trim().replace(/ +/g, ' '), width: 330,
+      transform: [10, 0, 0, 10, 41.13, 541.8547]
+    }] }),
+    getOperatorList: async () => ({
+      fnArray: [1, 2, 3, 4, 5],
+      argsArray: [null, [26.2514, 541.8547], ['F11', 10], [glyphs], null]
+    })
+  };
+  const { notes } = await c._computePageNotes(page);
+  for (const [idx, digit, x] of [[8, '3', 135.27], [16, '7', 219.5664], [24, '5', 311.29]]) {
+    assert.equal(notes[idx].str, digit);
+    assert.ok(Math.abs(notes[idx].xPct * 4.25197 - x) < 0.05);
+    assert.ok(notes[idx].targetYPct < notes[idx].yPct);
+  }
+});
+
+test('duplicate imported note edits keep the last value and delete cleanly', () => {
+  const c = runtime();
+  const entries = ['A7', 'A'].map(chord => ({ noteIdx: 16, chord }));
+  c.noteChordConfig = c.sanitizeNoteChordConfig({ version: 2, type: 'note-aligned', pages: { 1: entries } });
+  assert.equal(c.getNoteChordAt(1, 16), 'A');
+  c.setNoteChordAt(1, 16, '');
+  assert.equal(c.getNoteChordAt(1, 16), '');
+});
