@@ -527,12 +527,12 @@ body.measure-layout .landscape-controls .hide-chord-btn-landscape {
 	0% {
 		opacity: 1;
 		filter: blur(0) saturate(1);
-		transform: translate(-50%, -50%) scale(1);
+		transform: translate(-50%, -50%) scaleX(var(--note-fit, 1)) scale(1);
 	}
 	100% {
 		opacity: 0.26;
 		filter: blur(1.2px) saturate(1.08);
-		transform: translate(-50%, -50%) scale(0.975);
+		transform: translate(-50%, -50%) scaleX(var(--note-fit, 1)) scale(0.975);
 	}
 }
 
@@ -540,12 +540,12 @@ body.measure-layout .landscape-controls .hide-chord-btn-landscape {
 	0% {
 		opacity: 0.28;
 		filter: blur(1.1px) saturate(1.12);
-		transform: translate(-50%, -50%) scale(1.03);
+		transform: translate(-50%, -50%) scaleX(var(--note-fit, 1)) scale(1.03);
 	}
 	100% {
 		opacity: 1;
 		filter: blur(0) saturate(1);
-		transform: translate(-50%, -50%) scale(1);
+		transform: translate(-50%, -50%) scaleX(var(--note-fit, 1)) scale(1);
 	}
 }
 
@@ -694,6 +694,7 @@ body:not(.chord-editor-enabled) .chord-editor-toolbar {
 }
 
 .note-chord-marker {
+	transform: translate(-50%, -50%) scaleX(var(--note-fit, 1));
 	z-index: 10;
 	pointer-events: auto;
 	cursor: pointer;
@@ -5256,4 +5257,61 @@ body .mini-tempo-toggle-btn {
 		width: 26px;
 		height: 26px;
 	}
+}
+
+/* Keep the canvas and its absolute overlay on the same zoomed page box. */
+.pdf-page-container { flex: none; }
+
+#chord-input-dialog {
+	position: fixed;
+	inset: auto 0 auto 0;
+	margin: 0 auto;
+	transform: translateY(-50%);
+	width: min(22rem, 94vw);
+	overflow: auto;
+	border: none;
+	border-radius: 18px;
+	padding: 16px;
+	background: var(--md-sys-color-surface, white);
+	color: var(--md-sys-color-on-surface, #202124);
+	box-shadow: 0 12px 40px #0003;
+}
+#chord-input-dialog::backdrop { background: #0006; }
+#chord-input-dialog form { display: grid; gap: 8px; }
+#chord-input-dialog label { font-weight: 700; }
+#chord-input-dialog input {
+	width: 100%;
+	min-width: 0;
+	border: 1px solid currentColor;
+	border-radius: 8px;
+	padding: 8px;
+	font-size: 18px;
+	color: inherit;
+	background: transparent;
+}
+#chord-input-dialog form > div {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	position: sticky;
+	bottom: 0;
+	background: inherit;
+}
+#chord-input-dialog button {
+	min-height: 44px;
+	min-width: 80px;
+	border-radius: 24px;
+	border: 1px solid currentColor;
+	font-weight: 600;
+	color: inherit;
+	background: var(--md-sys-color-surface, white);
+}
+#chord-input-dialog button[type="submit"] {
+	color: var(--md-sys-color-on-primary, white);
+	background: var(--md-sys-color-primary, #245aab);
+	border: none;
+}
+@media (max-height: 370px) {
+	#chord-input-dialog { padding: 8px 14px; }
+	#chord-input-dialog form { gap: 4px; }
 }

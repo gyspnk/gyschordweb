@@ -460,7 +460,9 @@
 		wrap.append(row);
 		var p = document.createElement("p");
 		p.className = "lyrics-line";
-		p.style.cssText = "margin:0;padding:0";
+		// Seimbangkan baris sebelum mengukur kata agar ujung frasa
+		// seperti "dalam Roh," tidak terpisah dari akornya.
+		p.style.cssText = "margin:0;padding:0;text-wrap:balance";
 		p.textContent = lineText;
 		wrap.append(p);
 	}
@@ -499,30 +501,6 @@
 		return rects;
 	}
 
-	// Ukur lebar teks (satu baris, nowrap) dengan font yang sama dengan
-	// elemen acuan — dipakai untuk memutuskan "gabung kembali" baris yang
-	// sudah dipecah saat ruang melebar (zoom out).
-	function measureLyricsTextWidth(text, refEl) {
-		var cs = getComputedStyle(refEl);
-		var s = document.createElement("span");
-		s.style.cssText =
-			"position:absolute;visibility:hidden;white-space:nowrap;pointer-events:none;" +
-			"font-size:" +
-			cs.fontSize +
-			";font-family:" +
-			cs.fontFamily +
-			";font-weight:" +
-			cs.fontWeight +
-			";letter-spacing:" +
-			cs.letterSpacing +
-			";";
-		s.textContent = text;
-		document.body.appendChild(s);
-		var w = s.getBoundingClientRect().width;
-		s.remove();
-		return w;
-	}
-
 	// Layout adaptif saat baris lirik membungkus ke 2+ baris visual:
 	// - pecah teks menjadi satu <p> per baris visual (white-space nowrap
 	//   agar stabil terhadap autofit),
@@ -540,51 +518,18 @@
 			var ps = wrap.querySelectorAll(".lyrics-line");
 			var p = ps[0];
 			if (!p) return;
-			var isMulti = ps.length > 1;
-
-			// Ulangi pemenggalan jika teks meluap atau sudah muat satu baris.
-			if (isMulti) {
-				var containerW = wrap.clientWidth || 0;
-				var needsReset = false;
-				ps.forEach((pp) => {
-					if (pp.scrollWidth > containerW + 2)
-						needsReset = true;
-				});
-				// Gabung kembali bila seluruh baris kini muat 1 baris
-				var origText = wrap.dataset.lyricsText || "";
-				if (!needsReset && origText) {
-					var origW = measureLyricsTextWidth(origText, p);
-					if (origW <= containerW + 2) needsReset = true;
-				}
-				if (!needsReset) return;
-				// Reset ke struktur satu baris, lalu proses ulang di bawah
-				var text = origText;
+			// Setelah dipecah, lebar wrap mengikuti baris terpanjang. Gunakan
+			// lebar bait agar rotasi dan zoom dapat menggabungkan sebagian baris.
+			var layoutKey = wrap.parentElement.clientWidth + "|" + getComputedStyle(p).fontSize;
+			if (ps.length > 1) {
+				if (wrap.dataset.layoutKey === layoutKey) return;
+				var text = wrap.dataset.lyricsText;
 				if (!text) return;
-				wrap.innerHTML = "";
-				var row0 = document.createElement("div");
-				row0.className =
-					"lyrics-chord-row" +
-					(chordsData.length ? " has-chords" : "");
-				chordsData.forEach((ch) => {
-					var sp = document.createElement("span");
-					sp.className = "lyrics-chord";
-					sp.style.left = (ch.pos * 100).toFixed(2) + "%";
-					sp.dataset.raw = ch.chord;
-					sp.textContent =
-						typeof formatChordForDisplay === "function"
-							? formatChordForDisplay(ch.chord)
-							: ch.chord;
-					applyLyricsChordStyle(sp);
-					row0.append(sp);
-				});
-				wrap.append(row0);
-				var p0b = document.createElement("p");
-				p0b.className = "lyrics-line";
-				p0b.style.cssText = "margin:0;padding:0";
-				p0b.textContent = text;
-				wrap.append(p0b);
-				p = p0b;
+				wrap.replaceChildren();
+				renderLyricLine(wrap, text, { chords: chordsData });
+				p = wrap.querySelector(".lyrics-line");
 			}
+			wrap.dataset.layoutKey = layoutKey;
 
 			// Deteksi wrap: tinggi elemen > tinggi SATU baris (line-height).
 			// scrollWidth/scrollHeight tidak bisa dipakai untuk teks wrap
