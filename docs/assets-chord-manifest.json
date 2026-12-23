@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "3984e7d032bfe386bd5c2b7b8c0dca438f789d40",
+  "sourceCommit": "d3c305d6ad008a94bee9380d63edfa81c39ddecc",
   "files": [
     {
       "id": "KR:001",
@@ -1573,6 +1573,16 @@
       "sha256": "c55bb0b8abcdc4c34d39d20fe609bc24f0726443bc55160bcb49aa70a6f384a2"
     },
     {
+      "id": "KR:382",
+      "bookCode": "KR",
+      "songNumber": "382",
+      "title": "Di Hatiku Ada Melodi Kasih",
+      "path": "docs/assets/chord/382_Di Hatiku Ada Melodi Kasih.chord.json",
+      "formatVersion": 2,
+      "size": 1560,
+      "sha256": "6a8647581817398677791368aa0dd2c3164b4992fd48fc85142333a765bf627e"
+    },
+    {
       "id": "KR:393",
       "bookCode": "KR",
       "songNumber": "393",
@@ -1761,6 +1771,16 @@
       "formatVersion": 2,
       "size": 1506,
       "sha256": "88e14e9482fd6fd5318e15f8472e423485b285aab10f6a30a0188f4adda64b43"
+    },
+    {
+      "id": "KR:437",
+      "bookCode": "KR",
+      "songNumber": "437",
+      "title": "Tuhan, Buatlah Hatiku Bersemi",
+      "path": "docs/assets/chord/437_Tuhan, Buatlah Hatiku Bersemi.chord.json",
+      "formatVersion": 2,
+      "size": 1461,
+      "sha256": "cf08f87f257a82a6262f6fa83f24db8691a235274addc61897466e5dea986d86"
     },
     {
       "id": "KR:442",
