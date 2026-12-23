@@ -243,3 +243,25 @@
   transition: none !important;
   transform: none !important;
 }
+
+/* Keep the application title on the viewport centerline. Reserve equal
+   gutters so even a wide logo cannot push the title to the left. */
+.app-header .app-brand {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: clamp(5px, 1.5vw, 16px);
+}
+.app-brand .app-brand-copy {
+  grid-column: 2;
+  align-items: center;
+  text-align: center;
+}
+.app-brand-copy h1::after {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.app-brand .app-brand-logo {
+  grid-column: 3;
+  max-width: min(100%, 210px);
+  justify-self: end;
+}

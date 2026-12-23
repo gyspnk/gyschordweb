@@ -69,17 +69,14 @@ if (!WeakMap.prototype.getOrInsert) {
   });
 }
 
-// ── Konfigurasi PDF.js (anti-race) ──
-// SEBELUMNYA: workerSrc hanya di-set sekali saat bundle dievaluasi, dibungkus
-// `if (pdfjsLib)`. Bila pdf.mjs (CDN) belum selesai dimuat saat bundle jalan
-// (race), workerSrc TIDAK pernah di-set, sehingga PDF.js memakai worker default
-// yang salah → "PDF gagal muat" sampai halaman di-reload. Sekarang di-set lewat
-// fungsi yang bisa dipanggil ulang tepat sebelum PDF dibuka.
-const PDFJS_WORKER_SRC =
-  "https://mozilla.github.io/pdf.js/build/pdf.worker.mjs";
+// The note indices in the chord library depend on PDF.js text segmentation.
+// Upgrade the API and worker together, only after checking the real hymn PDFs.
+const PDFJS_VERSION = "6.5.438";
+const PDFJS_BASE = new URL(`./vendor/pdfjs-${PDFJS_VERSION}/`, document.baseURI);
+const PDFJS_MODULE_URL = new URL("pdf.mjs", PDFJS_BASE).href;
+const PDFJS_WORKER_SRC = new URL("pdf.worker.mjs", PDFJS_BASE).href;
 const PDFJS_STANDARD_FONTS_URL =
-  "https://mozilla.github.io/pdf.js/standard_fonts/";
-const PDFJS_MODULE_URL = "https://mozilla.github.io/pdf.js/build/pdf.mjs";
+  `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/standard_fonts/`;
 
 function gysGetPdfjsLib() {
   try {
@@ -97,7 +94,7 @@ function gysGetPdfjsLib() {
 // berkali-kali (idempoten). Mengembalikan true bila pdfjsLib siap dipakai.
 function gysEnsurePdfjsWorkerSrc(lib) {
   const pdfjsLib = lib || gysGetPdfjsLib();
-  if (!pdfjsLib || typeof pdfjsLib.getDocument !== "function") return false;
+  if (pdfjsLib?.version !== PDFJS_VERSION || typeof pdfjsLib.getDocument !== "function") return false;
   try {
     const opts =
       pdfjsLib.GlobalWorkerOptions || (pdfjsLib.GlobalWorkerOptions = {});
@@ -111,51 +108,20 @@ function gysEnsurePdfjsWorkerSrc(lib) {
   }
 }
 
-// Muat modul pdf.js (pdf.mjs) secara LAZY — hanya saat benar-benar dibutuhkan
-// (membuka PDF / inferensi transpose). Sebelumnya pdf.mjs (≈180 KB) SELALU
-// dimuat saat boot dan bahkan ditunggu sebelum bundle utama dieksekusi,
-// sehingga memperlambat & memperberat load awal. Idempoten & aman dipanggil
-// berulang; promise di-cache agar tidak ada unduhan ganda.
+// All callers, including the background player, share one import.
 let _gysPdfjsLoadPromise = null;
 function gysLoadPdfjs() {
-  const existing = gysGetPdfjsLib();
-  if (existing && typeof existing.getDocument === "function") {
-    gysEnsurePdfjsWorkerSrc(existing);
-    return Promise.resolve(existing);
-  }
-  if (_gysPdfjsLoadPromise) return _gysPdfjsLoadPromise;
-
-  _gysPdfjsLoadPromise = new Promise((resolve, reject) => {
-    const finish = () => {
-      const lib = gysGetPdfjsLib();
-      if (lib && typeof lib.getDocument === "function") {
-        gysEnsurePdfjsWorkerSrc(lib);
-        resolve(lib);
-      } else {
-        reject(new Error("pdfjsLib tidak tersedia setelah pdf.mjs dimuat"));
+  if (!_gysPdfjsLoadPromise) {
+    _gysPdfjsLoadPromise = import(PDFJS_MODULE_URL).then(lib => {
+      if (lib.version !== PDFJS_VERSION || !gysEnsurePdfjsWorkerSrc(lib)) {
+        throw new Error("Versi PDF.js tidak sesuai dengan viewer");
       }
-    };
-    const fail = () => reject(new Error("gagal memuat pdf.mjs"));
-    let script = document.getElementById("gys-pdfjs-lazy");
-    if (script) {
-      script.addEventListener("load", finish, { once: true });
-      script.addEventListener("error", fail, { once: true });
-      return;
-    }
-    script = document.createElement("script");
-    script.id = "gys-pdfjs-lazy";
-    script.type = "module";
-    script.crossOrigin = "anonymous";
-    script.src = PDFJS_MODULE_URL;
-    script.addEventListener("load", finish, { once: true });
-    script.addEventListener("error", fail, { once: true });
-    document.head.appendChild(script);
-  }).catch((err) => {
-    // Biarkan bisa dicoba lagi pada pemanggilan berikutnya.
-    _gysPdfjsLoadPromise = null;
-    throw err;
-  });
-
+      return lib;
+    }).catch(error => {
+      _gysPdfjsLoadPromise = null;
+      throw error;
+    });
+  }
   return _gysPdfjsLoadPromise;
 }
 
@@ -165,6 +131,7 @@ try {
   globalThis.gysEnsurePdfjsWorkerSrc = gysEnsurePdfjsWorkerSrc;
   globalThis.gysGetPdfjsLib = gysGetPdfjsLib;
   globalThis.PDFJS_WORKER_SRC = PDFJS_WORKER_SRC;
+  globalThis.PDFJS_STANDARD_FONTS_URL = PDFJS_STANDARD_FONTS_URL;
 } catch (_e) {}
 
 gysEnsurePdfjsWorkerSrc();
@@ -565,9 +532,9 @@ const APP_DEPENDENCY_CREDITS = [
     icon: "picture_as_pdf",
     category: "Viewer",
     provider: "Mozilla",
-    version: "Module + worker build",
+    version: PDFJS_VERSION,
     purpose: "Mesin render partitur PDF, worker, dan standard font untuk viewer utama.",
-    source: "mozilla.github.io/pdf.js",
+    source: "Mozilla pdfjs-dist (bundled)",
   },
   {
     name: "js-synthesizer",

@@ -4549,53 +4549,33 @@ body.lyrics-mode .pdf-viewer-page-controls {
 	padding: 0 2px;
 }
 
-/* Baris utama: transport | judul | aksi */
+/* One title node for both layouts. Equal side tracks prevent the wider
+   transport controls from displacing the title or hiding it on collapse. */
 .lh-main {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr) minmax(0, 1fr);
 	gap: 6px;
 }
-
-.lh-transport,
-.lh-actions {
+.lh-transport, .lh-actions {
 	display: flex;
 	align-items: center;
-	gap: 3px;
-	flex-shrink: 0;
-}
-
-.lh-title {
-	flex: 1 1 0;
 	min-width: 0;
+	gap: 3px;
+}
+.lh-actions { justify-self: end; }
+.lh-title {
 	display: flex;
 	align-items: baseline;
 	justify-content: center;
 	gap: 3px;
 	overflow: hidden;
-	padding: 0 2px;
 }
-
-/* Judul mulai menyusut di layar sedang, bukan langsung nol */
-@media (max-width: 900px) {
-	.lh-title {
-		flex: 0 1 220px;
-	}
+@media (max-width: 840px) {
+	.lh-main { grid-template-columns: minmax(0, 1fr) auto; }
+	.lh-main .lh-title { grid-row: 1; grid-column: 1 / -1; }
+	.lh-main .lh-transport { grid-row: 2; }
+	.lh-main .lh-actions { grid-row: 2; }
 }
-
-/* Judul mobile: tampil hanya di baris tuning saat layar sempit */
-.lh-title-mobile {
-	display: none;
-}
-
-@media (max-width: 560px) {
-	.lh-title-mobile {
-		display: flex;
-		flex: 1 1 100%;
-		justify-content: center;
-		order: -1; /* paling atas dalam baris tuning */
-		margin-bottom: 1px;
-	}
-}
-
-/* Mobile sempit: SEMUA kontrol tetap satu baris — kompresi agresi */
 
 /* Area collapsible: baris luar disembunyikan via max-height (animasi) */
 .lyrics-extra {
@@ -5221,10 +5201,7 @@ body .mini-tempo-toggle-btn {
 }
 
 @media (max-width: 560px) {
-	.lh-main {
-		gap: 3px;
-		flex-wrap: nowrap;
-	}
+	.lh-main { gap: 3px; }
 	.lh-tune {
 		flex-wrap: wrap;
 		row-gap: 3px;
@@ -5232,9 +5209,6 @@ body .mini-tempo-toggle-btn {
 	.lh-transport,
 	.lh-actions {
 		gap: 1px;
-	}
-	.lh-title {
-		display: none; /* judul pindah ke baris tuning (klon mobile) */
 	}
 	.lyrics-main-seek {
 		flex: 1 1 30px;
@@ -5315,3 +5289,16 @@ body .mini-tempo-toggle-btn {
 	#chord-input-dialog { padding: 8px 14px; }
 	#chord-input-dialog form { gap: 4px; }
 }
+
+/* The PDF already prints the digit. Keep its editor highlight transparent
+   enough to read it, with hit areas contained within the staff. */
+.note-target:not(.note-target-sentinel) {
+	color: transparent;
+	max-height: 1.6%;
+	box-sizing: border-box;
+}
+.note-target-sentinel { max-width: 2.35%; max-height: 1.65%; }
+.chord-editor-toolbar { max-width: calc(100% - 2rem); }
+.chord-editor-controls { min-width: 0; }
+.chord-editor-label { overflow: hidden; text-overflow: ellipsis; }
+.chord-editor-controls button { flex-shrink: 0; }
