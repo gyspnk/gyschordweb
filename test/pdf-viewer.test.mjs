@@ -35,10 +35,17 @@ test("PDF text segmentation, chord rows, editor and mobile headers", {
     const el = page.locator(selector);
     await el.waitFor();
     assert.ok((await el.textContent()).trim());
+    // Wait for the transition after rotating or resizing the viewer.
+    await page.waitForFunction(selector => {
+      const rect = document.querySelector(selector).getBoundingClientRect();
+      return Math.abs(rect.left + rect.width / 2 - innerWidth / 2) < 1;
+    }, selector, { timeout: 3000 });
     const box = await el.boundingBox();
     assert.ok(Math.abs(box.x + box.width / 2 - page.viewportSize().width / 2) < 1, selector);
   }
-  await centered(".app-brand h1");
+  const brand = await page.locator(".app-brand").boundingBox();
+  const heading = await page.locator(".app-brand h1").boundingBox();
+  assert.ok(Math.abs(heading.x - brand.x) < 1, "Kidung Rohani should stay left aligned");
   await page.evaluate(() => openPdfViewer(pujianItems.findIndex(s => s.fileHref.includes("432_"))));
   await page.locator(".note-chord-marker").first().waitFor();
   const stats = await page.evaluate(() => {
@@ -66,7 +73,13 @@ test("PDF text segmentation, chord rows, editor and mobile headers", {
     }
     return counts;
   }), [232, 593, 532, "7"]);
-  await centered(".song-title-wrapper");
+  // All viewer controls are nested in .header-left. A portrait grid that
+  // places this container in the first column pushes the title to the edge.
+  for (const [width, height] of [[1024, 1366], [1025, 1366], [1280, 1920], [1280, 800], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await centered("#pdf-viewer-title");
+    await centered("#pdf-viewer-number");
+  }
   await page.evaluate(() => {
     if (!chordsHidden) onToggleChordsHidden();
     for (let i = 0; i < EDITOR_ON_TAPS; ++i) handleTitleActivatorTap();
