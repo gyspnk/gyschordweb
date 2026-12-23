@@ -304,10 +304,14 @@
 	}
 
 	// Cari baris PDF ber-chord yang paling cocok dengan baris JSON mode teks
-	function findChordedLine(jsonLine, chordedLines) {
+	function findChordedLine(jsonLine, chordedLines, preferredIndex) {
 		var target = normalizeLine(stripVerseLabel(jsonLine));
 		if (!target || !Array.isArray(chordedLines) || chordedLines.length === 0)
 			return null;
+		// Dua baris identik bisa memiliki akor penutup yang berbeda.
+		var preferred = chordedLines[preferredIndex];
+		if (preferred && normalizeLine(stripVerseLabel(preferred.text)) === target)
+			return preferred;
 		var best = null;
 		var bestScore = 0;
 		for (var i = 0; i < chordedLines.length; i++) {
@@ -538,16 +542,12 @@
 			if (!p) return;
 			var isMulti = ps.length > 1;
 
-			// Baris yang SUDAH dipecah: perbarui lebar row chord agar
-			// mengikuti lebar baris teks saat ini (font bisa berubah oleh
-			// autofit); bila teks melebar melebihi kontainer (font
-			// membesar) atau teks asli kini muat satu baris (zoom out),
-			// reset & proses ulang dari teks asli.
+			// Ulangi pemenggalan jika teks meluap atau sudah muat satu baris.
 			if (isMulti) {
 				var containerW = wrap.clientWidth || 0;
 				var needsReset = false;
 				ps.forEach((pp) => {
-					if (pp.getBoundingClientRect().width > containerW + 2)
+					if (pp.scrollWidth > containerW + 2)
 						needsReset = true;
 				});
 				// Gabung kembali bila seluruh baris kini muat 1 baris
@@ -556,16 +556,7 @@
 					var origW = measureLyricsTextWidth(origText, p);
 					if (origW <= containerW + 2) needsReset = true;
 				}
-				if (!needsReset) {
-					var rows = wrap.querySelectorAll(".lyrics-chord-row");
-					ps.forEach((pp, i) => {
-						var row = rows[i];
-						if (!row) return;
-						var pw = pp.getBoundingClientRect().width;
-						if (pw > 0) row.style.width = pw + "px";
-					});
-					return;
-				}
+				if (!needsReset) return;
 				// Reset ke struktur satu baris, lalu proses ulang di bawah
 				var text = origText;
 				if (!text) return;
@@ -667,23 +658,13 @@
 			});
 
 			// Rebuild: satu baris visual = row chord (selebar baris teks)
-			// + <p> nowrap, semuanya rata kiri (wrap alami browser).
+			// + <p> nowrap, rata tengah mengikuti teks.
 			var frag = document.createDocumentFragment();
 			visualRows.forEach((vr, ri) => {
-				var leftB = Math.min.apply(
-					null,
-					vr.items.map((it) => it.left),
-				);
-				var rightB = Math.max.apply(
-					null,
-					vr.items.map((it) => it.right),
-				);
-				var widthB = Math.max(1, rightB - leftB);
 				var rowEl = document.createElement("div");
 				rowEl.className =
 					"lyrics-chord-row" +
 					(chordGroups[ri].length ? " has-chords" : "");
-				rowEl.style.width = Math.round(widthB) + "px";
 				chordGroups[ri].forEach((ch) => {
 					var span = document.createElement("span");
 					span.className = "lyrics-chord";
@@ -770,7 +751,7 @@
 				.filter((l) => l.length > 0);
 			for (var i = 0; i < lines.length; i++) {
 				if (byIndex[i]) continue;
-				var m = findChordedLine(lines[i], all);
+				var m = findChordedLine(lines[i], all, i);
 				if (m) byIndex[i] = m;
 			}
 		}
@@ -779,6 +760,7 @@
 
 	// Render semua baris bait (dengan chord bila tersedia & aktif)
 	function renderVerseLines(verseText, lines, layout, chordFallback) {
+		var all = flattenChordedLines(layout);
 		verseText.textContent = "";
 		// Reset histeresis autofit — konten berubah total saat ganti bait
 		_lastFitFontPx = 0;
@@ -787,16 +769,7 @@
 		for (var i = 0; i < lines.length; i++) {
 			var wrap = document.createElement("div");
 			wrap.className = "lyrics-chorded-line";
-			var chordedLine = null;
-			if (layout && layout.pages) {
-				for (var pk in layout.pages) {
-					var cl = findChordedLine(lines[i], layout.pages[pk]);
-					if (cl) {
-						chordedLine = cl;
-						break;
-					}
-				}
-			}
+			var chordedLine = findChordedLine(lines[i], all, i);
 			// Fallback per-index: baris ini tidak match teks tapi melodi-nya
 			// sama dengan baris ke-i bait lain yang punya chord.
 			if (!chordedLine && chordFallback && chordFallback[i]) {
@@ -807,30 +780,51 @@
 		}
 	}
 
-	// Anti-tabrakan: chord yang posisinya (dari PDF) terlalu berdekatan
-	// digeser ke kanan secukupnya agar tidak saling menimpa. Posisi asli
-	// tetap dipertahankan selama tidak terjadi tumpang tindih.
-	function fixLyricsChordCollisions() {
-		var rows = document.querySelectorAll(".lyrics-chord-row");
-		for (var r = 0; r < rows.length; r++) {
-			var row = rows[r];
-			var spans = row.querySelectorAll(".lyrics-chord");
-			if (spans.length < 2) continue;
-			var rowW = row.clientWidth || 1;
-			var prevRightPx = -Infinity;
-			for (var i = 0; i < spans.length; i++) {
-				var leftPx = (parseFloat(spans[i].style.left) || 0) / 100 * rowW;
-				var halfW = spans[i].offsetWidth / 2;
-				var minLeft = prevRightPx + halfW + 4;
-				if (leftPx < minLeft) {
-					leftPx = minLeft;
-					var maxLeft = Math.max(halfW + 2, rowW - halfW - 2);
-					if (leftPx > maxLeft) leftPx = maxLeft;
-					spans[i].style.left = (leftPx / rowW * 100).toFixed(2) + "%";
-				}
-				prevRightPx = leftPx + halfW;
-			}
+	// Mulai dari posisi asli setiap kali ukuran teks atau transpose berubah.
+	// Dorong ke kanan, lalu rapatkan dari kanan bila ujung baris terlewati.
+	function placeChordCenters(anchors, widths, available) {
+		var total = widths.reduce((sum, width) => sum + width, 0);
+		var gap = Math.min(4, available / (2 * widths.length));
+		var scale = Math.min(1, (available - gap * (widths.length - 1)) / total);
+		var half = widths.map((w) => w * scale / 2);
+		var edge = 0;
+		var centers = anchors.map((x, i) => {
+			var center = Math.max(x, edge + half[i]);
+			edge = center + half[i] + gap;
+			return center;
+		});
+		edge = available;
+		for (var i = centers.length - 1; i >= 0; i--) {
+			centers[i] = Math.min(centers[i], edge - half[i]);
+			edge = centers[i] - half[i] - gap;
 		}
+		return { centers, scale };
+	}
+
+	function fixLyricsChordCollisions() {
+		document.querySelectorAll(".lyrics-chord-row.has-chords").forEach((row) => {
+			var line = row.nextElementSibling;
+			var spans = Array.from(row.querySelectorAll(".lyrics-chord"));
+			if (!line || !spans.length || !row.clientWidth) return;
+			// Lebar <p> mengikuti wadah. Range mengukur teks yang benar-benar
+			// terlihat, termasuk baris pendek yang rata tengah setelah wrap.
+			var range = document.createRange();
+			range.selectNodeContents(line);
+			var text = range.getBoundingClientRect();
+			var bounds = row.getBoundingClientRect();
+			var verse = row.closest(".lyrics-verse-text").getBoundingClientRect();
+			if (!text.width || !verse.width) return;
+			var anchors = spans.map((span) => {
+				if (!span.dataset.anchor) span.dataset.anchor = span.style.left;
+				return text.left - verse.left + parseFloat(span.dataset.anchor) * text.width / 100;
+			});
+			var widths = spans.map((span) => span.offsetWidth);
+			var { centers, scale } = placeChordCenters(anchors, widths, verse.width);
+			spans.forEach((span, i) => {
+				span.style.left = (centers[i] + verse.left - bounds.left) + "px";
+				span.style.transform = "translateX(-50%) scaleX(" + scale + ")";
+			});
+		});
 	}
 
 	// Perbarui teks chord yang sudah dirender (dipakai setelah transpose /
@@ -842,6 +836,7 @@
 				el.dataset.raw || el.textContent,
 			);
 		});
+		fixLyricsChordCollisions();
 	}
 
 	// Hold-to-repeat: tahan tombol -> aksi dijalankan terus menerus
