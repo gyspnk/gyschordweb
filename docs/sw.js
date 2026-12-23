@@ -1,5 +1,5 @@
-﻿const CACHE_NAME = "gys-cache-v98";
-const APP_VERSION = "3.8.44";
+﻿const CACHE_NAME = "gys-cache-v99";
+const APP_VERSION = "3.8.45";
 
 self.addEventListener("install", (_event) => {
 	self.skipWaiting();
