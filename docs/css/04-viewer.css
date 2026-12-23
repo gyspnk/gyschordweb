@@ -3503,10 +3503,9 @@ body.measure-layout .custom-midi-player .player-slider::-moz-range-thumb {
 	}
 }
 
-/* Final portrait mobile header overrides: absolutely-center the song-navigation
-   inside header-left (which is position:relative and fills the full header width).
-   Equal left/right margins via --portrait-side-width ensure perfect centering. */
-@media (max-width: 1024px) and (orientation: portrait) {
+/* All controls, including navigation, are children of .header-left.
+   Keep this host full width on portrait tablets as well as phones. */
+@media (orientation: portrait) {
 	.pdf-viewer-header {
 		--portrait-side-width: 92px;
 		display: flex;
