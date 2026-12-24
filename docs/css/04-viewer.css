@@ -5301,3 +5301,76 @@ body .mini-tempo-toggle-btn {
 .chord-editor-controls { min-width: 0; }
 .chord-editor-label { overflow: hidden; text-overflow: ellipsis; }
 .chord-editor-controls button { flex-shrink: 0; }
+
+/* Keep download and publish separate, including on small phones. */
+#chord-save-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	height: 40px;
+	padding: 0 7px;
+	border: 1px solid var(--md-sys-color-outline-variant);
+	border-radius: 22px;
+	background: transparent;
+	font-weight: 600;
+	color: inherit;
+	font-size: 13px;
+}
+#chord-save-btn .material-symbols-outlined { font-size: 18px; }
+#chord-publish-btn, #chord-publish-dialog button {
+	border-radius: 22px;
+	min-height: 40px;
+	padding: 0 14px;
+	font-weight: 600;
+	border: 1px solid var(--md-sys-color-outline-variant);
+	background: transparent;
+	color: inherit;
+}
+#chord-publish-btn, #chord-publish-dialog button[type="submit"] {
+	background: var(--md-sys-color-primary);
+	color: var(--md-sys-color-on-primary);
+	border: none;
+}
+@media (max-width: 380px) {
+	.chord-editor-label { display: none; }
+	.chord-editor-controls { gap: 4px; }
+}
+#chord-publish-dialog {
+	width: min(92vw, 25rem);
+	max-height: 90dvh;
+	margin: auto;
+	padding: 20px;
+	border: 0;
+	border-radius: 20px;
+	background: var(--md-sys-color-surface);
+	color: var(--md-sys-color-on-surface);
+	font-size: 15px;
+	line-height: 1.45;
+	overflow: auto;
+	box-shadow: 0 12px 40px #0003;
+}
+#chord-publish-dialog::backdrop { background: #0007; }
+#chord-publish-dialog [hidden] { display: none; }
+#chord-publish-dialog form, #publish-login { display: grid; gap: 10px; min-width: 0; }
+#chord-publish-dialog h2 { font-size: 22px; margin: 0; }
+#chord-publish-dialog p { margin: 0; }
+#chord-publish-dialog small { color: var(--md-sys-color-on-surface-variant); font-size: 13px; }
+#chord-publish-dialog a { color: var(--md-sys-color-primary); font-weight: 600; text-decoration: underline; }
+#publish-filename, #publish-account span { overflow-wrap: anywhere; }
+#publish-login, #publish-account { border-top: 1px solid var(--md-sys-color-outline-variant); padding-top: 14px; }
+#publish-token {
+	min-width: 0;
+	width: 100%;
+	padding: 10px;
+	background: transparent;
+	color: inherit;
+	border: 1px solid var(--md-sys-color-outline);
+	border-radius: 10px;
+	font-size: 16px;
+}
+#chord-publish-dialog [data-error] { color: var(--md-sys-color-error, #b3261e); }
+#chord-publish-dialog [role="status"]:empty { display: none; }
+#chord-publish-dialog footer, #publish-account { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#chord-publish-dialog footer { justify-content: flex-end; }
+#publish-account { justify-content: space-between; }
+#chord-publish-dialog button:disabled { opacity: .6; cursor: wait; }

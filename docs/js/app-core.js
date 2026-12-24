@@ -1799,6 +1799,7 @@ function setupEventListeners() {
     }
   });
 
+  document.getElementById("chord-publish-btn")?.addEventListener("click", openChordPublisher);
   // Load chord file button
   const chordLoadBtn = document.getElementById("chord-load-btn");
   if (chordLoadBtn) {

@@ -85,6 +85,11 @@
 		return pujianItems[currentSongIndex];
 	}
 
+	window.addEventListener("gys-chord-published", ({ detail }) => {
+		_chordLayoutCache.delete(detail);
+		_verseChordFallbackCache.delete(detail);
+	});
+
 	function getChordedLinesForSong(song) {
 		if (!song || !song.fileHref) return Promise.resolve(null);
 		if (_chordLayoutCache.has(song.fileHref)) {
@@ -117,19 +122,15 @@
 	}
 
 	async function loadChordLayout(song) {
-		var url = resolveNoteChordUrl(song);
-		var resp;
-		try {
-			resp = await fetch(url, { cache: "no-store" });
-		} catch (e) {
-			return { pages: {}, __error: true };
-		}
-		if (!resp.ok) return { pages: {} }; // 404 = lagu tanpa data chord
-		var parsed;
-		try {
-			parsed = JSON.parse(await resp.text());
-		} catch (e) {
-			return { pages: {} };
+		var parsed = typeof publishedChords !== "undefined" && publishedChords.get(getNoteChordFilename(song));
+		if (!parsed) {
+			try {
+				var resp = await fetch(resolveNoteChordUrl(song), { cache: "no-store" });
+				if (!resp.ok) return { pages: {} };
+				parsed = JSON.parse(await resp.text());
+			} catch (e) {
+				return { pages: {}, __error: true };
+			}
 		}
 		if (
 			!parsed ||

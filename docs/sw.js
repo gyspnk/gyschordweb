@@ -1,5 +1,5 @@
-﻿const CACHE_NAME = "gys-cache-v102";
-const APP_VERSION = "3.8.48";
+﻿const CACHE_NAME = "gys-cache-v103";
+const APP_VERSION = "3.8.49";
 
 self.addEventListener("install", (_event) => {
 	self.skipWaiting();
@@ -121,7 +121,7 @@ self.addEventListener("message", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-	if (event.request.method !== "GET") return;
+	if (event.request.method !== "GET" || event.request.headers?.has("Authorization")) return;
 
 	// Parse URL safely
 	var url;
@@ -130,6 +130,9 @@ self.addEventListener("fetch", (event) => {
 	} catch (_) {
 		return;
 	}
+
+	// Never persist authenticated GitHub responses or request headers.
+	if (url.origin === "https://api.github.com") return;
 
 	// NEVER cache dynamic assets — always network
 	if (

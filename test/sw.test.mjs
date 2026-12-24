@@ -67,10 +67,10 @@ function makeEnv({ cacheHit = false, networkOk = true } = {}) {
   vm.createContext(sandbox);
   vm.runInContext(swCode, sandbox);
 
-  return async function handleFetch(urlStr) {
+  return async function handleFetch(urlStr, headers) {
     let captured;
     listeners.fetch({
-      request: { method: "GET", url: urlStr },
+      request: { method: "GET", url: urlStr, headers },
       respondWith(promise) {
         captured = promise;
       },
@@ -108,4 +108,10 @@ test("aset lokal berversi memakai stale-while-revalidate (cache dulu)", async ()
     "https://site.example/js/app.bundle.min.js?v=39",
   );
   assert.equal(res && res.marker, "NETWORK");
+});
+
+test("GitHub requests and authenticated responses bypass Cache Storage", async () => {
+  const handle = makeEnv();
+  assert.equal(await handle("https://api.github.com/user"), undefined);
+  assert.equal(await handle("https://site.example/data", new Headers({ Authorization: "Bearer test" })), undefined);
 });

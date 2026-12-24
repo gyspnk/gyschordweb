@@ -12438,7 +12438,7 @@ const e0 = `\uFEFF<header class="app-header">\r
           <span class="material-symbols-outlined">edit_note</span>\r
         </button>\r
         <div id="chord-editor-controls" class="chord-editor-controls">\r
-          <div class="chord-editor-label">Chord Editor (Note-Aligned)</div>\r
+          <div class="chord-editor-label">Chord Editor</div>\r
           <button\r
             id="chord-load-btn"\r
             class="icon-button"\r
@@ -12449,12 +12449,13 @@ const e0 = `\uFEFF<header class="app-header">\r
           </button>\r
           <button\r
             id="chord-save-btn"\r
-            class="icon-button"\r
+            class="chord-download"\r
             type="button"\r
-            aria-label="Simpan konfigurasi chord"\r
+            aria-label="Unduh JSON offline" title="Unduh JSON offline"\r
           >\r
-            <span class="material-symbols-outlined">download</span>\r
+            <span class="material-symbols-outlined">download</span> JSON\r
           </button>\r
+          <button id="chord-publish-btn" type="button" aria-label="Simpan ke GitHub">GitHub</button>\r
         </div>\r
       </div>\r
 \r
@@ -12599,8 +12600,8 @@ const e0 = `\uFEFF<header class="app-header">\r
       Gunakan Tombol untuk Zoom\r
     </div>\r
 `,
-	_s = "./js/app.bundle.min.js?v=54",
-	i0 = "./sw.min.js?v=36";
+	_s = "./js/app.bundle.min.js?v=55",
+	i0 = "./sw.min.js?v=37";
 let cn = null;
 const hu = new Map();
 function Hs({ id: l, src: a, type: t = "text/javascript" }) {
