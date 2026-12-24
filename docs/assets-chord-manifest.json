@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "a7ab61beab25d31f6fe75502ded261b3fb4e2cdb",
+  "sourceCommit": "acc3777379b28565fa7698c70067ede2cdb1d25f",
   "files": [
     {
       "id": "KR:001",
@@ -531,6 +531,16 @@
       "formatVersion": 2,
       "size": 1946,
       "sha256": "636277276d21840202e3fed796a70c0f169ca69e53f0560d585aabaea6ddd16f"
+    },
+    {
+      "id": "KR:109",
+      "bookCode": "KR",
+      "songNumber": "109",
+      "title": "Turut Jejak Tuhan",
+      "path": "docs/assets/chord/109_Turut Jejak Tuhan.chord.json",
+      "formatVersion": 2,
+      "size": 1339,
+      "sha256": "4e4124bdcc7a1efe33b7b9f66631caa7eaf041ee4af0ebccdf5b8f0f12efe227"
     },
     {
       "id": "KR:122",
@@ -1771,6 +1781,16 @@
       "formatVersion": 2,
       "size": 1506,
       "sha256": "88e14e9482fd6fd5318e15f8472e423485b285aab10f6a30a0188f4adda64b43"
+    },
+    {
+      "id": "KR:437",
+      "bookCode": "KR",
+      "songNumber": "437",
+      "title": "Tuhan, Buatlah Hatiku Bersemi",
+      "path": "docs/assets/chord/437_Tuhan, Buatlah Hatiku Bersemi.chord.json",
+      "formatVersion": 2,
+      "size": 1461,
+      "sha256": "265a9bc24c0b6f311cd69533c5c6cefca2e8bf5496521fc6fc162a74dcb265bc"
     },
     {
       "id": "KR:442",
