@@ -174,7 +174,7 @@ class ChordAuth {
       const manifest = {
         name: "GYS Chord Editor PNK", url: pages, public: false,
         redirect_url: origin + "/registered", callback_urls: [origin + "/callback"],
-        hook_attributes: { active: false }, default_permissions: { contents: "write" },
+        hook_attributes: { url: origin + "/webhook", active: false }, default_permissions: { contents: "write" },
       };
       return page("Hubungkan organisasi gyspnk", "Daftarkan aplikasi privat, lalu pasang hanya pada gyschordweb.", 200,
         { manifest, state, cookie: cookie("setup", state, 600) });

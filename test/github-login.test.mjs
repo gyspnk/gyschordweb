@@ -60,6 +60,10 @@ test("only gyspnk can bootstrap the private app and setup cannot overwrite a reg
   const { data, run } = await fixture();
   data.delete("app");
   const page = await run("/setup");
+  const manifest = JSON.parse((await page.text()).match(/name="manifest" type="hidden" value="([^"]+)"/)[1].replaceAll("&quot;", "\""));
+  assert.deepEqual(manifest.hook_attributes, { url: host + "/webhook", active: false });
+  assert.deepEqual(manifest.default_permissions, { contents: "write" });
+  assert.equal(manifest.public, false);
   const cookie = page.headers.get("set-cookie").split(";")[0];
   const path = "/registered?code=sample&state=" + cookie.split("=")[1];
   let id = 123;
