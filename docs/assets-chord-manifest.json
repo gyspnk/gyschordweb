@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "807d9a25f244ce829efd79b222da6c8edc8cd68f",
+  "sourceCommit": "5a196e3c86e6c0d56dd8f5acd78489a0803edc85",
   "files": [
     {
       "id": "KR:001",
@@ -1841,6 +1841,16 @@
       "formatVersion": 2,
       "size": 1346,
       "sha256": "2b7056cf07eddf37bc9d5ce4982cdb1ee44a10b533fbcdc1d65df2ed433d51b5"
+    },
+    {
+      "id": "KR:465",
+      "bookCode": "KR",
+      "songNumber": "465",
+      "title": "Yesus Perlindunganku Yang Teguh",
+      "path": "docs/assets/chord/465_Yesus Perlindunganku Yang Teguh.chord.json",
+      "formatVersion": 2,
+      "size": 1458,
+      "sha256": "095bfc6ef298d3714a545e5339137b49eb18e693aa272659f9717d73e2b0db80"
     },
     {
       "id": "KR:466",
