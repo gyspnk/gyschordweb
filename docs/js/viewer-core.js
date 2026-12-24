@@ -3683,7 +3683,7 @@ async function openChordPublisher() {
     return;
   }
   try {
-    const { openPublisher } = await import(new URL("./js/chord-publish.mjs?v=1", document.baseURI).href);
+    const { openPublisher } = await import(new URL("./js/chord-publish.mjs?v=2", document.baseURI).href);
     if (!isCurrent()) return;
     openPublisher({
       filename, base: base.data, config, isCurrent,

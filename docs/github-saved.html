@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Kidung Rohani · GitHub</title>
+<style>body{font:16px/1.5 system-ui;background:#faf7f1;color:#30291e;padding:2rem;text-align:center}a{color:#805927}</style>
+<h1 id="status">Kembali ke Chord Editor</h1>
+<a id="link" hidden target="_blank" rel="noopener noreferrer">Lihat commit</a>
+<p>Anda bisa menutup tab ini.</p>
+<script>
+  const result = /^#([a-f0-9-]{36})\/(same|[a-f0-9]{40})$/.exec(location.hash);
+  if (result) {
+    const [, id, sha] = result;
+    document.getElementById("status").textContent = sha === "same" ? "Chord sudah sama dengan versi di main." : "Chord tersimpan di main.";
+    if (sha !== "same") {
+      const link = document.getElementById("link");
+      link.href = "https://github.com/gyspnk/gyschordweb/commit/" + sha;
+      link.hidden = false;
+    }
+    const channel = new BroadcastChannel("chord-save-" + id);
+    channel.onmessage = () => window.close();
+    channel.postMessage(sha);
+  }
+</script>
+</html>

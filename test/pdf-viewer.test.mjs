@@ -150,6 +150,9 @@ test("PDF text segmentation, chord rows, editor and mobile headers", {
     const submit = page.locator("#chord-publish-dialog [type=submit]");
     const status = page.locator("#chord-publish-dialog [role=status]");
     await open.click();
+    await page.locator("#github-login").waitFor();
+    assert.ok(!await page.locator("#publish-token").isVisible());
+    await page.locator("#publish-manual").click();
     await page.locator("#publish-token").fill(token);
     await submit.click();
     await page.locator("#publish-account").filter({ hasText: "@tester" }).waitFor();
