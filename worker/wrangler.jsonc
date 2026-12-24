@@ -5,6 +5,5 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
-  "durable_objects": { "bindings": [{ "name": "AUTH", "class_name": "ChordAuth" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChordAuth"] }]
+  "d1_databases": [{ "binding": "AUTH", "database_name": "gyschord-login" }]
 }

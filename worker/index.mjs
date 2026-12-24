@@ -1,4 +1,4 @@
-import { page, review, receiveDraft } from "./pages.mjs";
+// Single module for deploying from the Cloudflare dashboard.
 
 const repo = "gyspnk/gyschordweb";
 const pages = "https://gyspnk.github.io/gyschordweb/";
@@ -37,7 +37,7 @@ async function exchange(app, params) {
   return { token: data.access_token, refresh: data.refresh_token, refreshAt: Date.now() + (data.expires_in - 120) * 1000 };
 }
 
-export function validConfig(config) {
+function validConfig(config) {
   if (config?.version !== 2 || config.type !== "note-aligned" || !config.pages ||
       typeof config.pages !== "object" || Array.isArray(config.pages) ||
       Object.keys(config).length !== 3) return false;
@@ -84,47 +84,61 @@ async function push(token, { filename, base, config }) {
   return reply({ sha: (await result.json()).commit.sha });
 }
 
-// The only public entry point is fetch. App secrets and user grants stay
-// inside one SQLite-backed object. Never log request URLs, cookies or tokens.
+// D1 is bound only to the login Worker. Use bound parameters and never
+// log request URLs, cookies or grants. A short lease serializes refresh
+// across isolates without holding a transaction open during a network call.
 export default {
   fetch(req, env) {
-    return env.AUTH.get(env.AUTH.idFromName("gyspnk/gyschordweb")).fetch(req);
+    return new ChordAuth(env.AUTH).fetch(req);
   },
 };
 
-export class ChordAuth {
-  constructor(state) {
-    this.db = state.storage;
-    this.refreshes = new Map();
+const schema = "CREATE TABLE IF NOT EXISTS auth (id TEXT PRIMARY KEY, value TEXT NOT NULL, expires INTEGER NOT NULL, lease INTEGER NOT NULL DEFAULT 0)";
+class ChordAuth {
+  constructor(db) {
+    this.db = db;
   }
-  async alarm() {
-    const rows = await this.db.list({ prefix: "session:" });
-    for (const [key, value] of rows) if (value.until <= Date.now()) await this.db.delete(key);
-    if (rows.size) await this.db.setAlarm(Date.now() + 86400000);
+  sql(query, ...args) {
+    const statement = this.db.prepare(query);
+    return args.length ? statement.bind(...args) : statement;
   }
-  async refresh(key, session, app) {
-    const next = await exchange(app, { grant_type: "refresh_token", refresh_token: session.refresh });
-    return this.db.transaction(async tx => {
-      const current = await tx.get(key);
-      if (!current || current.until <= Date.now()) return null;
-      if (!next) {
-        await tx.delete(key);
-        return null;
-      }
-      const updated = { ...session, ...next };
-      await tx.put(key, updated);
-      return updated;
-    });
+  async init() {
+    await this.sql(schema).run();
+    await this.sql("CREATE INDEX IF NOT EXISTS expiry ON auth(expires)").run();
+  }
+  async get(key) {
+    const row = await this.sql("SELECT value FROM auth WHERE id = ? AND expires > ?", key, Date.now()).first();
+    return row ? JSON.parse(row.value) : null;
+  }
+  async insert(key, value) {
+    return this.sql("INSERT INTO auth(id,value,expires) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING RETURNING id",
+      key, JSON.stringify(value), value.until ?? Number.MAX_SAFE_INTEGER).first();
+  }
+  async remove(key) {
+    await this.sql("DELETE FROM auth WHERE id = ?", key).run();
   }
   async session(key, app) {
-    const value = await this.db.get(key);
-    if (!value || value.until <= Date.now()) return null;
-    if (value.refreshAt > Date.now()) return value;
-    // Refresh tokens are single-use, even when two tabs submit together.
-    if (!this.refreshes.has(key)) {
-      this.refreshes.set(key, this.refresh(key, value, app).finally(() => this.refreshes.delete(key)));
+    for (let i = 0; i < 5; i++) {
+      const value = await this.get(key);
+      if (!value || value.refreshAt > Date.now()) return value;
+      const lease = Date.now() + 30000;
+      const locked = await this.sql("UPDATE auth SET lease=? WHERE id=? AND lease < ? AND value=? RETURNING id",
+        lease, key, Date.now(), JSON.stringify(value)).first();
+      if (!locked) {
+        await new Promise(resolve => setTimeout(resolve, 250 * (i + 1)));
+        continue;
+      }
+      const next = await exchange(app, { grant_type: "refresh_token", refresh_token: value.refresh });
+      if (!next) {
+        await this.sql("DELETE FROM auth WHERE id=? AND lease=?", key, lease).run();
+        return null;
+      }
+      const updated = { ...value, ...next };
+      const saved = await this.sql("UPDATE auth SET value=?,lease=0 WHERE id=? AND lease=? AND expires>? RETURNING id",
+        JSON.stringify(updated), key, lease, Date.now()).first();
+      return saved ? updated : null;
     }
-    return this.refreshes.get(key);
+    throw new Error("Session busy");
   }
   async fetch(req) {
     try {
@@ -149,11 +163,12 @@ export class ChordAuth {
     }
     if (post && source !== origin) return invalid();
     if (post && path === "/logout") {
-      await this.db.delete(key);
+      await this.remove(key);
       return redirect("/signed-out", cookie("gys", "", 0));
     }
     if (get && path === "/signed-out") return page("Sudah keluar", "Sesi GitHub untuk editor ini sudah dihapus.");
-    const app = await this.db.get("app");
+    if (get && path === "/setup") await this.init();
+    const app = await this.get("app");
     if (get && path === "/setup" && !app) {
       const state = random();
       const manifest = {
@@ -172,10 +187,7 @@ export class ChordAuth {
       if (!result.ok) return invalid();
       const data = await result.json();
       if (data.owner?.id !== orgID || !data.client_id || !data.client_secret || !data.slug || data.permissions?.contents !== "write") return invalid();
-      await this.db.transaction(async tx => {
-        if (await tx.get("app")) throw new Error();
-        await tx.put("app", { id: data.client_id, secret: data.client_secret, slug: data.slug, origin });
-      });
+      if (!await this.insert("app", { id: data.client_id, secret: data.client_secret, slug: data.slug, origin })) return invalid();
       return redirect("/setup", cookie("setup", "", 0));
     }
     if (!app || app.origin !== origin) return page("Login belum aktif", "Administrator perlu menyelesaikan pemasangan GitHub App.", 503);
@@ -192,9 +204,9 @@ export class ChordAuth {
         return page("Akses belum tersedia", "Periksa izin tulis akun dan pemasangan GitHub App pada gyschordweb.", 403);
       }
       const id = random();
-      await this.db.delete(key);
-      await this.db.put("session:" + id, { ...grant, login: (await user.json()).login, until: Date.now() + ttl * 1000 });
-      if (!(await this.db.getAlarm())) await this.db.setAlarm(Date.now() + 86400000);
+      await this.remove(key);
+      await this.insert("session:" + id, { ...grant, login: (await user.json()).login, until: Date.now() + ttl * 1000 });
+      await this.sql("DELETE FROM auth WHERE expires <= ?", Date.now()).run();
       return redirect("/review", cookie("gys", id, ttl), cookie("oauth", "", 0));
     }
     if (get && (path === "/review" || path === "/")) {
@@ -216,4 +228,75 @@ export class ChordAuth {
     }
     return invalid();
   }
+}
+
+const escape = input => String(input).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+  .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+function html(content, script = "", status = 200, cookie) {
+  const nonce = crypto.randomUUID().replaceAll("-", "");
+  return new Response(`<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitHub · Kidung Rohani</title><style nonce="${nonce}">
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#f3eee6;color:#30291e;font:16px/1.5 system-ui}
+main{margin:16px;width:min(calc(100% - 32px),420px);padding:26px;border-radius:22px;box-shadow:0 8px 32px #68450017;background:#fffcf7;overflow-wrap:anywhere}
+small{font-weight:700;color:#805927}h1{font:700 26px/1.18 Georgia,serif;margin:.5em 0}
+button,a{display:inline-block;font:600 15px system-ui;color:white;background:#805927;text-decoration:none;border:0;border-radius:32px;padding:13px 20px;cursor:pointer}
+button:disabled{opacity:.5}form{margin:0}#logout{background:transparent;color:#805927;padding-left:0}strong{display:block;margin-top:14px}
+[hidden]{display:none}p:empty{display:none}
+</style></head><body><main><small>KIDUNG ROHANI · GITHUB</small>${content}</main>
+<script nonce="${nonce}">${script}</script></body></html>`, { status, headers: {
+    "Content-Type": "text/html;charset=UTF-8", "Cache-Control": "no-store",
+    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self' https://github.com; base-uri 'none'; frame-ancestors 'none'`,
+    "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin",
+    ...(cookie && { "Set-Cookie": cookie }),
+  } });
+}
+function page(title, description, status, options = {}) {
+  let markup = "<h1>" + escape(title) + "</h1><p>" + escape(description) + "</p>";
+  if (options.manifest) markup += `<form method="post" action="https://github.com/organizations/gyspnk/settings/apps/new?state=${options.state}">
+    <input name="manifest" type="hidden" value="${escape(JSON.stringify(options.manifest))}">
+    <button>Daftarkan GitHub App</button></form>`;
+  if (options.slug) markup += `<a href="https://github.com/apps/${encodeURIComponent(options.slug)}/installations/new">Pasang di GitHub</a>`;
+  return html(markup, "", status, options.cookie);
+}
+
+// Store the draft in this top-level tab only. No third-party cookies, tokens
+// in the opener, or credentials in the redirect to the static site.
+function receiveDraft(draft) {
+  return html("<p>Membuka GitHub…</p>", `
+    sessionStorage.setItem("draft", ${JSON.stringify(draft).replaceAll("<", "\\u003c")});
+    location.replace("/review");`);
+}
+function review(login) {
+  return html(`<h1>Simpan chord</h1><div>Terhubung sebagai <b>@${escape(login)}</b></div>
+    <strong id="song"></strong><p id="summary"></p>
+    <button id="push" hidden>Push ke main</button>
+    <p id="status" role="status"></p>
+    <form action="/logout" method="post"><button id="logout">Keluar</button></form>`, `
+    const draft = JSON.parse(sessionStorage.getItem("draft") || "null");
+    const status = document.getElementById("status"), button = document.getElementById("push");
+    if (!draft || !/^[a-f0-9-]{36}$/.test(draft.id)) {
+      status.textContent = "Buka GitHub dari Chord Editor untuk menyimpan perubahan.";
+    } else {
+      document.getElementById("song").textContent = draft.filename;
+      const count = Object.values(draft.config.pages).reduce((n, entries) => n + entries.length, 0);
+      document.getElementById("summary").textContent = "gyspnk/gyschordweb · main · " + count + " chord";
+      button.hidden = false;
+      button.onclick = async () => {
+        button.disabled = true;
+        status.textContent = "Memeriksa versi dan menyimpan…";
+        try {
+          const r = await fetch("/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft) });
+          if (r.status === 401) return location.replace("/review");
+          const result = await r.json();
+          if (!r.ok) { status.textContent = result.error; button.disabled = false; return; }
+          sessionStorage.removeItem("draft");
+          location.replace("https://gyspnk.github.io/gyschordweb/github-saved.html#" + draft.id + "/" + (result.sha || "same"));
+        } catch {
+          status.textContent = "Periksa koneksi dan status commit sebelum mencoba lagi.";
+          button.disabled = false;
+        }
+      };
+    }
+    document.getElementById("logout").onclick = () => sessionStorage.removeItem("draft");`);
 }

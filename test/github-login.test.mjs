@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ChordAuth, validConfig } from "../worker/index.mjs";
+import entry from "../worker/index.mjs";
+import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -11,14 +12,29 @@ const draft = { filename: "032_Satu, Dua.chord.json", base: null, config };
 const app = { id: "app-id", secret: "test-client-secret", origin: host };
 const access = { token: "test-grant", refresh: "test-refresh", login: "editor", refreshAt: Date.now() - 1, until: Date.now() + 60000 };
 
-function fixture() {
-  const data = new Map([["app", app]]);
-  const storage = {
-    get: async k => data.get(k), put: async (k,v) => data.set(k,v), delete: async k => data.delete(k),
-    transaction: async fn => fn(storage), setAlarm: async () => {}, getAlarm: async () => null,
+async function fixture() {
+  const db = new DatabaseSync(":memory:");
+  const AUTH = {
+    prepare(query) {
+      const statement = db.prepare(query);
+      let params = [];
+      return {
+        bind(...args) { params = args; return this; },
+        first: async () => statement.get(...params) ?? null,
+        run: async () => statement.run(...params),
+      };
+    },
   };
-  const worker = new ChordAuth({ storage });
+  const worker = { fetch: req => entry.fetch(req, { AUTH }) };
   const run = (url, init) => worker.fetch(new Request(host + url, init));
+  await run("/setup");
+  const data = {
+    set: (k,v) => db.prepare("INSERT OR REPLACE INTO auth(id,value,expires) VALUES(?,?,?)").run(k, JSON.stringify(v), v.until ?? Number.MAX_SAFE_INTEGER),
+    get: k => JSON.parse(db.prepare("SELECT value FROM auth WHERE id=?").get(k)?.value ?? "null"),
+    has: k => !!db.prepare("SELECT id FROM auth WHERE id=?").get(k),
+    delete: k => db.prepare("DELETE FROM auth WHERE id=?").run(k),
+  };
+  data.set("app", app);
   return { worker, data, run };
 }
 const put = (origin = host, body = draft) => ({
@@ -27,10 +43,12 @@ const put = (origin = host, body = draft) => ({
 });
 
 test("reject cross-site writes, malformed chords, unsolicited callbacks and expired sessions", async () => {
-  const { run, data } = fixture();
-  assert.ok(validConfig(config));
-  assert.ok(!validConfig({ ...config, pages: { 1: [{ noteIdx: 0, chord: "<script>" }] } }));
-  assert.ok(!validConfig({ ...config, pages: {} }));
+  const { run, data } = await fixture();
+  data.set("session:client", { ...access, refreshAt: Date.now() + 60000 });
+  for (const pages of [{}, { 1: [{ noteIdx: 0, chord: "<script>" }] }]) {
+    assert.equal((await run("/push", put(host, { ...draft, config: { ...config, pages } }))).status, 400);
+  }
+  data.delete("session:client");
   assert.equal((await run("/callback?state=bad&code=fake")).status, 400);
   assert.equal((await run("/push", put("https://wrong.test"))).status, 400);
   assert.equal((await run("/push", put())).status, 401);
@@ -39,7 +57,7 @@ test("reject cross-site writes, malformed chords, unsolicited callbacks and expi
 });
 
 test("only gyspnk can bootstrap the private app and setup cannot overwrite a registration", async t => {
-  const { data, run } = fixture();
+  const { data, run } = await fixture();
   data.delete("app");
   const page = await run("/setup");
   const cookie = page.headers.get("set-cookie").split(";")[0];
@@ -58,7 +76,7 @@ test("only gyspnk can bootstrap the private app and setup cannot overwrite a reg
 });
 
 test("parallel tabs share one refresh, keep credentials server-side, and logout invalidates the cookie", async t => {
-  const { run, data } = fixture();
+  const { run, data } = await fixture();
   data.set("session:client", access);
   const refresh = t.mock.method(globalThis, "fetch", async (_, options) => {
     assert.equal(options.body.get("refresh_token"), access.refresh);
@@ -81,7 +99,7 @@ const executablePath = process.env.CHROMIUM_PATH ||
 test("editor opens a first-party tab, authenticates once and reports the saved commit", {
   skip: !executablePath && !process.env.CI, timeout: 60000,
 }, async t => {
-  const { worker } = fixture();
+  const { worker } = await fixture();
   const browser = await chromium.launch({ executablePath });
   t.after(() => browser.close());
   const context = await browser.newContext({ serviceWorkers: "block" });
