@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "acc3777379b28565fa7698c70067ede2cdb1d25f",
+  "sourceCommit": "807d9a25f244ce829efd79b222da6c8edc8cd68f",
   "files": [
     {
       "id": "KR:001",
@@ -539,8 +539,8 @@
       "title": "Turut Jejak Tuhan",
       "path": "docs/assets/chord/109_Turut Jejak Tuhan.chord.json",
       "formatVersion": 2,
-      "size": 1339,
-      "sha256": "4e4124bdcc7a1efe33b7b9f66631caa7eaf041ee4af0ebccdf5b8f0f12efe227"
+      "size": 1466,
+      "sha256": "d79e927f2d5fb99786f950de3f2b93836459f05640898aca4e912f3a9e4795b8"
     },
     {
       "id": "KR:122",
