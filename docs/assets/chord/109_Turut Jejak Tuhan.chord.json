@@ -1,0 +1,88 @@
+{
+  "version": 2,
+  "type": "note-aligned",
+  "pages": {
+    "1": [
+      {
+        "noteIdx": 3,
+        "chord": "C#"
+      },
+      {
+        "noteIdx": 9,
+        "chord": "D#m"
+      },
+      {
+        "noteIdx": 17,
+        "chord": "G#"
+      },
+      {
+        "noteIdx": 23,
+        "chord": "C#"
+      },
+      {
+        "noteIdx": 115,
+        "chord": "C#"
+      },
+      {
+        "noteIdx": 118,
+        "chord": "C#7"
+      },
+      {
+        "noteIdx": 121,
+        "chord": "F#"
+      },
+      {
+        "noteIdx": 128,
+        "chord": "C#"
+      },
+      {
+        "noteIdx": 132,
+        "chord": "A#m"
+      },
+      {
+        "noteIdx": 136,
+        "chord": "G#"
+      },
+      {
+        "noteIdx": 139,
+        "chord": "C#"
+      },
+      {
+        "noteIdx": 240,
+        "chord": "C#"
+      },
+      {
+        "noteIdx": 246,
+        "chord": "D#m"
+      },
+      {
+        "noteIdx": 254,
+        "chord": "G#"
+      },
+      {
+        "noteIdx": 260,
+        "chord": "C#"
+      },
+      {
+        "noteIdx": 352,
+        "chord": "C#"
+      },
+      {
+        "noteIdx": 355,
+        "chord": "C#7"
+      },
+      {
+        "noteIdx": 358,
+        "chord": "D#m"
+      },
+      {
+        "noteIdx": 365,
+        "chord": "G#"
+      },
+      {
+        "noteIdx": 376,
+        "chord": "C#"
+      }
+    ]
+  }
+}
