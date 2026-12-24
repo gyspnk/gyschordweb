@@ -100,10 +100,18 @@ test("PDF text segmentation, chord rows, editor and mobile headers", {
   if (await page.locator("#chord-editor-toolbar.is-collapsed").count()) {
     await page.locator("#chord-editor-toggle-btn").click();
   }
+  const githubRequests = [];
+  page.on("request", req => {
+    if (req.url().startsWith("https://api.github.com/")) githubRequests.push(req.method());
+  });
+  await page.context().setOffline(true);
   const download = page.waitForEvent("download");
   await page.locator("#chord-save-btn").click();
   const saved = await download;
   const buffer = readFileSync(await saved.path());
+  await page.context().setOffline(false);
+  assert.deepEqual(githubRequests, []);
+  assert.equal(saved.suggestedFilename(), "432_Pengertian Yang Mendalam.chord.json");
   assert.equal(JSON.parse(buffer).pages["1"].length, 24);
   await marker.click();
   await page.locator("#chord-input").fill("");
@@ -114,6 +122,60 @@ test("PDF text segmentation, chord rows, editor and mobile headers", {
   await (await picker).setFiles({ name: saved.suggestedFilename(), mimeType: "application/json", buffer });
   assert.equal(await marker.innerText(), "Am7");
   assert.equal(await page.locator(".note-chord-marker").count(), 24);
+  await t.test("publish via GitHub without persisting credentials or overwriting concurrent edits", async () => {
+    const token = "github_pat_" + "example";
+    const filename = saved.suggestedFilename();
+    const path = "/repos/gyspnk/gyschordweb/contents/docs/assets/chord/" + filename;
+    const source = readFileSync(docs + "assets/chord/" + filename);
+    let remote = source;
+    const puts = [];
+    await page.route("https://api.github.com/**", route => {
+      const req = route.request();
+      const url = new URL(req.url());
+      assert.equal(req.headers().authorization, "Bearer " + token);
+      if (url.pathname === "/user") return route.fulfill({ json: { login: "tester" } });
+      assert.equal(decodeURIComponent(url.pathname), path);
+      if (req.method() === "GET") {
+        assert.equal(url.search, "?ref=main");
+        return route.fulfill({ json: { type: "file", encoding: "base64", sha: "rev1",
+          content: remote.toString("base64") } });
+      }
+      assert.equal(req.method(), "PUT");
+      const body = req.postDataJSON();
+      puts.push(body);
+      remote = Buffer.from(body.content, "base64");
+      return route.fulfill({ json: { commit: { sha: "abc123" } } });
+    });
+    const open = page.locator("#chord-publish-btn");
+    const submit = page.locator("#chord-publish-dialog [type=submit]");
+    const status = page.locator("#chord-publish-dialog [role=status]");
+    await open.click();
+    await page.locator("#publish-token").fill(token);
+    await submit.click();
+    await page.locator("#publish-account").filter({ hasText: "@tester" }).waitFor();
+    assert.equal(puts.length, 0);
+    await submit.click();
+    await page.locator("#publish-commit").waitFor();
+    assert.equal(puts.length, 1);
+    assert.equal(puts[0].sha, "rev1");
+    assert.equal(puts[0].branch, "main");
+    assert.deepEqual(JSON.parse(remote), JSON.parse(buffer));
+    assert.ok(!JSON.stringify(puts).includes(token));
+    assert.ok(!await page.evaluate(t => JSON.stringify([localStorage, sessionStorage]).includes(t), token));
+    await page.locator("#publish-close").click();
+    await open.click();
+    await submit.click();
+    await status.filter({ hasText: "sudah sama" }).waitFor();
+    await page.locator("#publish-close").click();
+    remote = source;
+    await open.click();
+    await submit.click();
+    await status.filter({ hasText: "sudah berbeda" }).waitFor();
+    assert.equal(puts.length, 1);
+    await page.locator("#publish-logout").click();
+    await page.locator("#publish-token").waitFor();
+    await page.locator("#publish-close").click();
+  });
   await page.waitForFunction(() => typeof toggleLyricsView === "function");
   await page.evaluate(() => toggleLyricsView());
   await page.locator(".lh-title").filter({ hasText: "432" }).waitFor();

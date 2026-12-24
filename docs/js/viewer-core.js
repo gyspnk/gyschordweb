@@ -174,6 +174,7 @@ async function openPdfViewer(songId, backgroundLoad = false) {
     _renderedPdfHref === song.fileHref;
   if (!_canReuseDoc) {
     _renderedPdfHref = null;
+    loadedChordBase = undefined;
     if (typeof setChordStatus === "function") setChordStatus("loading");
   }
 
@@ -2942,11 +2943,6 @@ function updateChordEditorUI() {
   if (chordEditorToolbar) {
     chordEditorToolbar.classList.toggle("is-collapsed", chordEditorCollapsed);
   }
-  // Always show "Chord Editor (Note-Aligned)" label
-  const label = chordEditorToolbar?.querySelector(".chord-editor-label");
-  if (label) {
-    label.textContent = "Chord Editor (Note-Aligned)";
-  }
   updateTransposeVisibility();
 }
 
@@ -3259,6 +3255,11 @@ function getNoteChordFilename(song) {
     .replace(/\.pdf$/i, ".chord.json");
 }
 
+// Keep the original separate from mutable editor state. A failed load must
+// never be mistaken for a confirmed missing file when publishing.
+let loadedChordBase;
+const publishedChords = new Map();
+
 // Cache payload chord JSON (sudah di-parse) per nama file. Fetch di bawah
 // memakai `cache: "no-store"` sehingga selalu menembus HTTP cache — tanpa cache
 // memori, setiap next/prev harus fetch + JSON.parse ulang (~0,15 s terukur pada
@@ -3285,6 +3286,7 @@ function _cacheNoteChordPayload(filename, parsed) {
  */
 async function loadNoteChordConfiguration(song) {
   const generation = _openPdfViewerGeneration;
+  loadedChordBase = undefined;
   noteChordConfig = createDefaultNoteChordConfig();
   const url = getNoteChordUrl(song);
   const filename = getNoteChordFilename(song);
@@ -3292,14 +3294,18 @@ async function loadNoteChordConfiguration(song) {
   try {
     const noteChordAssets = _noteChordAssetSet;
 
-    if (_missingNoteChordAssetSet.has(filename)) return;
+    if (!publishedChords.has(filename) && _missingNoteChordAssetSet.has(filename)) {
+      if (generation === _openPdfViewerGeneration) loadedChordBase = { filename, data: null };
+      return;
+    }
 
     let parsed = _noteChordPayloadCache.get(filename);
+    parsed = publishedChords.get(filename) ?? parsed;
     if (parsed === undefined) {
-      // Resolve note-aligned chord files dynamically from the PDF filename.
       const response = await fetch(url, { cache: "no-store" });
       if (!response.ok) {
         if (response.status === 404) {
+          if (generation === _openPdfViewerGeneration) loadedChordBase = { filename, data: null };
           noteChordAssets.delete(filename);
           _missingNoteChordAssetSet.add(filename);
         }
@@ -3314,6 +3320,7 @@ async function loadNoteChordConfiguration(song) {
 
     if (parsed.version === 2 && parsed.type === "note-aligned") {
       if (generation !== _openPdfViewerGeneration) return;
+      loadedChordBase = { filename, data: parsed };
       noteChordConfig = sanitizeNoteChordConfig(parsed);
     }
   } catch {
@@ -3655,6 +3662,51 @@ function setNoteChordAt(pageNum, noteIdx, chordText) {
 
   entries.sort((a, b) => a.noteIdx - b.noteIdx);
   noteChordConfig.pages[pageKey] = entries;
+}
+
+/**
+ * Capture one song before opening the modal. Navigation or a delayed file
+ * import must not send the wrong data, even while GitHub is responding.
+ */
+async function openChordPublisher() {
+  const song = pujianItems[currentSongIndex];
+  const generation = _openPdfViewerGeneration;
+  const filename = song && getNoteChordFilename(song);
+  const base = loadedChordBase;
+  const config = structuredClone(noteChordConfig);
+  const isCurrent = () => chordEditorEnabled && document.body.classList.contains("viewer-active")
+    && generation === _openPdfViewerGeneration && _renderedPdfHref === song.fileHref
+    && pujianItems[currentSongIndex]?.fileHref === song.fileHref && _getViewerPdfDocForSong(song)
+    && loadedChordBase === base && JSON.stringify(config) === JSON.stringify(noteChordConfig);
+  if (!song || !base || base.filename !== filename || !config || !isCurrent()) {
+    showToast("File asal belum siap. Coba buka ulang pujian.", "error");
+    return;
+  }
+  try {
+    const { openPublisher } = await import(new URL("./js/chord-publish.mjs?v=1", document.baseURI).href);
+    if (!isCurrent()) return;
+    openPublisher({
+      filename, base: base.data, config, isCurrent,
+      saved() {
+        if (isCurrent()) loadedChordBase = { filename, data: config };
+        // Pages and the generated manifest may still serve the previous revision.
+        publishedChords.set(filename, config);
+        _cacheNoteChordPayload(filename, config);
+        _missingNoteChordAssetSet.delete(filename);
+        _noteChordAssetSet.add(filename);
+        chordAvailableSet.add(song.fileBase.toLowerCase());
+        const badge = document.querySelector('.pujian-item[data-id="' + song.id + '"] .chord-indicator');
+        if (badge) {
+          badge.classList.replace("no-chord", "has-chord");
+          badge.title = "Chord tersedia";
+          badge.querySelector("span").textContent = "check_circle";
+        }
+        window.dispatchEvent(new CustomEvent("gys-chord-published", { detail: song.fileHref }));
+      },
+    });
+  } catch {
+    showToast("Buka situs langsung lewat HTTPS dan periksa koneksi.", "error");
+  }
 }
 
 /**

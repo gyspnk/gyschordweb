@@ -114,7 +114,7 @@ var _gysHadServiceWorkerController =
 	!!navigator.serviceWorker.controller;
 // Versi build yang tertanam di bundle ini. Kini HANYA untuk telemetri —
 // BUKAN pemicu reload (lihat catatan di checkForAppUpdate).
-const GYS_CLIENT_BUILD = "3.8.48";
+const GYS_CLIENT_BUILD = "3.8.49";
 
 // Bangun fingerprint shell dari sebuah Document. HANYA memakai elemen yang
 // berasal dari index.html (bukan nilai hardcoded di bundle React), sehingga
@@ -430,7 +430,7 @@ let _lastViewportWidth = 0, _lastViewportHeight = 0;
 function updateResponsiveViewportMetrics() {
 	_viewportMetricRaf = 0;
 	// Scrolling or opening a soft keyboard must not undo an editor zoom.
-	if (document.querySelector("#chord-input-dialog[open]")) return;
+	if (document.querySelector("#chord-input-dialog[open], #chord-publish-dialog[open]")) return;
 	const width = window.innerWidth;
 	const height = window.innerHeight;
 	if (width === _lastViewportWidth && height === _lastViewportHeight) return;
