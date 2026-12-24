@@ -68,7 +68,7 @@ async function push(token, { filename, base, config }) {
   if (!file.ok && file.status !== 404) return reply({ error: "Gagal memeriksa file asal." }, 403);
   const data = file.ok ? await file.json() : null;
   if (file.ok && (data?.type !== "file" || !data.sha || data.encoding !== "base64")) return reply({ error: "File tidak dapat diverifikasi." }, 409);
-  const remote = data ? JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(
+  const remote = data ? JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(
     Uint8Array.from(atob(data.content), c => c.charCodeAt(0)))) : null;
   if (JSON.stringify(remote) === JSON.stringify(config)) return reply({ sha: null });
   const conflict = () => reply({ error: "File sudah berubah. Unduh JSON lokal dan periksa versi terbaru sebelum mencoba lagi." }, 409);
