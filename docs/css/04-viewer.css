@@ -5374,3 +5374,18 @@ body .mini-tempo-toggle-btn {
 #chord-publish-dialog footer { justify-content: flex-end; }
 #publish-account { justify-content: space-between; }
 #chord-publish-dialog button:disabled { opacity: .6; cursor: wait; }
+
+#chord-publish-dialog #github-login {
+	width: 100%;
+	margin-top: 14px;
+	color: #fff;
+	background: #24292f;
+	min-height: 46px;
+}
+#chord-publish-dialog #publish-manual {
+	justify-self: start;
+	border: none;
+	color: var(--md-sys-color-primary);
+	font-size: 13px;
+	padding: 0;
+}

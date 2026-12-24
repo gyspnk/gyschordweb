@@ -1,5 +1,6 @@
-// Lazy-loaded only from the editor. Keep the credential in module memory,
-// never in storage, URLs, downloaded JSON or the service worker's cache.
+// The default flow uses a top-level Worker tab with a first-party HttpOnly
+// cookie. Only the optional manual token fallback uses in-memory credentials.
+const worker = "https://gyschord-login.pas-presensi.workers.dev";
 const repo = "gyspnk/gyschordweb";
 const branch = "main";
 const api = "https://api.github.com";
@@ -111,6 +112,11 @@ export function openPublisher(snapshot) {
       <h2 id="publish-title">Simpan ke GitHub</h2>
       <strong id="publish-filename"></strong>
       <small id="publish-summary"></small>
+      <div id="publish-oauth">
+        <p>Konfirmasi di tab GitHub. Sesi tersimpan hingga 30 hari di browser ini.</p>
+        <button type="button" id="github-login">Masuk dengan GitHub</button>
+      </div>
+      <button id="publish-manual" type="button">Gunakan token manual</button>
       <div id="publish-login">
         <a href="https://github.com/settings/personal-access-tokens/new?name=Kidung+Rohani&amp;target_name=gyspnk&amp;expires_in=7&amp;contents=write"
           target="_blank" rel="noopener noreferrer">Masuk GitHub dan buat token</a>
@@ -141,14 +147,69 @@ export function openPublisher(snapshot) {
   const count = Object.values(snapshot.config.pages).reduce((n, entries) => n + entries.length, 0);
   find("#publish-filename").textContent = snapshot.filename;
   find("#publish-summary").textContent = repo + " · " + branch + " · " + count + " chord";
+  const oauth = find("#publish-oauth");
+  const manual = find("#publish-manual");
+  let manualMode = !!session;
   let done = false;
+  let channel;
+  manual.onclick = () => {
+    manualMode = !manualMode;
+    input.value = "";
+    status.textContent = "";
+    update();
+  };
+  find("#github-login").onclick = () => {
+    if (!count || !snapshot.isCurrent()) {
+      status.textContent = "Pastikan pujian aktif dan berisi chord.";
+      return;
+    }
+    // POST the snapshot in a new tab so the unsaved PDF editor stays open.
+    // Use a unique reply channel because GitHub may sever window.opener.
+    const id = crypto.randomUUID();
+    channel?.close();
+    channel = new BroadcastChannel("chord-save-" + id);
+    channel.onmessage = ({ data }) => {
+      if (done || (data !== "same" && !/^[a-f0-9]{40}$/.test(data))) return;
+      channel.postMessage("received");
+      channel.close();
+      complete(data === "same" ? null : data);
+      update();
+    };
+    const form = document.createElement("form");
+    form.target = "_blank";
+    form.rel = "noopener";
+    form.method = "post";
+    form.action = worker + "/editor";
+    const field = document.createElement("input");
+    field.type = "hidden";
+    field.name = "draft";
+    field.value = JSON.stringify({ id, filename: snapshot.filename, config: snapshot.config, base: snapshot.base });
+    form.append(field);
+    document.body.append(form);
+    form.submit();
+    form.remove();
+    status.textContent = "Lanjutkan di tab baru, lalu pilih Push ke main.";
+  };
+  function complete(sha) {
+    done = true;
+    status.textContent = sha ? "Chord tersimpan di main." : "Chord sudah sama dengan versi di main.";
+    if (sha) {
+      const link = find("#publish-commit");
+      link.href = "https://github.com/" + repo + "/commit/" + encodeURIComponent(sha);
+      link.hidden = false;
+    }
+    snapshot.saved();
+  }
   function update() {
     if (session && Date.now() >= session.expires) disconnect();
-    login.hidden = !!session || done;
+    oauth.hidden = done || manualMode;
+    manual.hidden = done || !!session;
+    manual.textContent = manualMode ? "Kembali ke login GitHub" : "Gunakan token manual";
+    login.hidden = !manualMode || !!session || done;
     account.hidden = !session;
     find("#publish-account span").textContent = session ? "@" + session.login : "";
     submit.textContent = session ? "Push ke main" : "Hubungkan GitHub";
-    submit.hidden = done;
+    submit.hidden = !manualMode || done;
     close.textContent = done ? "Tutup" : "Batal";
   }
   logout.onclick = () => {
@@ -161,11 +222,12 @@ export function openPublisher(snapshot) {
   dialog.addEventListener("cancel", event => { if (submit.disabled) event.preventDefault(); });
   dialog.addEventListener("close", () => {
     input.value = "";
+    channel?.close();
     dialog.remove();
   }, { once: true });
   find("form").onsubmit = async event => {
     event.preventDefault();
-    if (submit.disabled || done) return;
+    if (!manualMode || submit.disabled || done) return;
     if (login.hidden && (!session || Date.now() >= session.expires)) {
       update();
       status.textContent = "Sesi berakhir. Hubungkan kembali GitHub.";
@@ -194,14 +256,7 @@ export function openPublisher(snapshot) {
           ...snapshot,
           isCurrent: () => session === active && Date.now() < active.expires && snapshot.isCurrent(),
         }, active.token);
-        done = true;
-        status.textContent = sha ? "Chord tersimpan di main." : "Chord sudah sama dengan versi di main.";
-        if (sha) {
-          const link = find("#publish-commit");
-          link.href = "https://github.com/" + repo + "/commit/" + encodeURIComponent(sha);
-          link.hidden = false;
-        }
-        snapshot.saved();
+        complete(sha);
       }
     } catch (error) {
       status.dataset.error = "true";
