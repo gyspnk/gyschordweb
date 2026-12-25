@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "5a196e3c86e6c0d56dd8f5acd78489a0803edc85",
+  "sourceCommit": "8ff84201bbc49dc65e44f99802f1ac01bf7f7465",
   "files": [
     {
       "id": "KR:001",
@@ -561,6 +561,16 @@
       "formatVersion": 2,
       "size": 1434,
       "sha256": "6c89e261433dfe74bdbd4f90842e1b96683e4585cdf80f9b5d1bd7ce01b9a806"
+    },
+    {
+      "id": "KR:127",
+      "bookCode": "KR",
+      "songNumber": "127",
+      "title": "Saling Mengasihi Dengan Sungguh",
+      "path": "docs/assets/chord/127_Saling Mengasihi Dengan Sungguh.chord.json",
+      "formatVersion": 2,
+      "size": 952,
+      "sha256": "3563c879a19dfd9bf1211110640b3ceeb8a25d2f5206b2b56e2686fea36225d5"
     },
     {
       "id": "KR:128",
