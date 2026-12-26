@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "8ff84201bbc49dc65e44f99802f1ac01bf7f7465",
+  "sourceCommit": "c18b9450759cfd5b6256b114496199fdf9e978a0",
   "files": [
     {
       "id": "KR:001",
@@ -371,6 +371,16 @@
       "formatVersion": 2,
       "size": 1882,
       "sha256": "e2afe304748e0bde3479a1c3ad701ee4846d24589f98d751c97a4722f95409df"
+    },
+    {
+      "id": "KR:058",
+      "bookCode": "KR",
+      "songNumber": "058",
+      "title": "Yesus Pimpin",
+      "path": "docs/assets/chord/058_Yesus Pimpin.chord.json",
+      "formatVersion": 2,
+      "size": 1831,
+      "sha256": "9e360047c670aefe13da7c165b78964dcc1f1858bb9446ed063f6b4a1776ed7a"
     },
     {
       "id": "KR:059",
