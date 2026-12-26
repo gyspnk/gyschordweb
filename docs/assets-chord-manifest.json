@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "c18b9450759cfd5b6256b114496199fdf9e978a0",
+  "sourceCommit": "09ff18c4fbd247c515275226a868b802451ab65a",
   "files": [
     {
       "id": "KR:001",
@@ -1641,6 +1641,16 @@
       "formatVersion": 2,
       "size": 1065,
       "sha256": "c9f8a8e4d626e682dd52e9f7319a66e60c4ce79f59dda59e4c222d4824c3f585"
+    },
+    {
+      "id": "KR:396",
+      "bookCode": "KR",
+      "songNumber": "396",
+      "title": "Aku Akan Setia",
+      "path": "docs/assets/chord/396_Aku Akan Setia.chord.json",
+      "formatVersion": 2,
+      "size": 1402,
+      "sha256": "66c35a2635e1023842d0ca4979144cea928ea9e000ee1b0c0e257c7e8166bfac"
     },
     {
       "id": "KR:397",
