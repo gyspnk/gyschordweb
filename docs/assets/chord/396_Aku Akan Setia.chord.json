@@ -1,0 +1,92 @@
+{
+  "version": 2,
+  "type": "note-aligned",
+  "pages": {
+    "1": [
+      {
+        "noteIdx": 0,
+        "chord": "G#"
+      },
+      {
+        "noteIdx": 12,
+        "chord": "D#"
+      },
+      {
+        "noteIdx": 64,
+        "chord": "A#m"
+      },
+      {
+        "noteIdx": 68,
+        "chord": "D#"
+      },
+      {
+        "noteIdx": 72,
+        "chord": "A#m"
+      },
+      {
+        "noteIdx": 74,
+        "chord": "D#"
+      },
+      {
+        "noteIdx": 76,
+        "chord": "G#"
+      },
+      {
+        "noteIdx": 129,
+        "chord": "G#"
+      },
+      {
+        "noteIdx": 133,
+        "chord": "Cm"
+      },
+      {
+        "noteIdx": 137,
+        "chord": "Fm"
+      },
+      {
+        "noteIdx": 141,
+        "chord": "C#"
+      },
+      {
+        "noteIdx": 193,
+        "chord": "Ddim"
+      },
+      {
+        "noteIdx": 197,
+        "chord": "Cm"
+      },
+      {
+        "noteIdx": 201,
+        "chord": "A#m"
+      },
+      {
+        "noteIdx": 203,
+        "chord": "D#"
+      },
+      {
+        "noteIdx": 206,
+        "chord": "G#"
+      },
+      {
+        "noteIdx": 261,
+        "chord": "Ddim"
+      },
+      {
+        "noteIdx": 265,
+        "chord": "Cm"
+      },
+      {
+        "noteIdx": 269,
+        "chord": "A#m"
+      },
+      {
+        "noteIdx": 271,
+        "chord": "D#"
+      },
+      {
+        "noteIdx": 274,
+        "chord": "G#"
+      }
+    ]
+  }
+}
