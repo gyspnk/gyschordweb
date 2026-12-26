@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "09ff18c4fbd247c515275226a868b802451ab65a",
+  "sourceCommit": "0cbe9865421bd51db7554d3d5597455904904e20",
   "files": [
     {
       "id": "KR:001",
@@ -551,6 +551,16 @@
       "formatVersion": 2,
       "size": 1466,
       "sha256": "d79e927f2d5fb99786f950de3f2b93836459f05640898aca4e912f3a9e4795b8"
+    },
+    {
+      "id": "KR:112",
+      "bookCode": "KR",
+      "songNumber": "112",
+      "title": "Aku Mau Ikut Tuhan",
+      "path": "docs/assets/chord/112_Aku Mau Ikut Tuhan.chord.json",
+      "formatVersion": 2,
+      "size": 1940,
+      "sha256": "8e9d0b3373c757a3ea7751ff7787a52bbbf940df0c84e8d0043b1728209f1a2d"
     },
     {
       "id": "KR:122",
